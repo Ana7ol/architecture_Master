@@ -18,10 +18,13 @@ _LAYERS = {
     "Linear": ("linear", "in_features out_features", "bias"),
     "LayerNorm": ("layer_norm", "normalized_shape", "eps elementwise_affine bias"),
     "ReLU": ("relu", "", "inplace"),
+    "SiLU": ("silu", "", "inplace"),
+    "RMSNorm": ("rms_norm", "normalized_shape", "eps elementwise_affine"),
     "GELU": ("gelu", "", "approximate"),
     "Sigmoid": ("sigmoid", "", ""),
     "Tanh": ("tanh", "", ""),
     "Softmax": ("softmax", "dim", ""),
+    "LogSoftmax": ("log_softmax", "dim", ""),
     "Dropout": ("dropout", "", "p inplace"),
     "Identity": ("identity", "", ""),
     **{

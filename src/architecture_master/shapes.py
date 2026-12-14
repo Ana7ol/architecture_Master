@@ -23,8 +23,13 @@ PARAMETERS.update(
     permute="dims*",
     concat="dim*",
     softmax="dim",
+    log_softmax="dim",
     scale="factor*",
     layer_norm="normalized_shape",
+    rms_norm="normalized_shape",
+    slice="dim* start* stop*",
+    expand="dim* size*",
+    select="dim* index*",
     batch_norm="num_features",
     dropout="p",
 )
@@ -107,14 +112,39 @@ def infer(node: Node, inputs: list[Tensor]) -> Tensor:
             require(bool(inputs) and bool(node.label), "custom requires inputs and label")
         return tuple(node.shape)
 
-    if op in ("add", "concat"):
+    if op in ("add", "concat", "mul"):
         require(len(inputs) >= 2, f"{op} needs at least two inputs")
     else:
         count = 2 if op == "matmul" else 1
         require(len(inputs) == count, f"{op} needs {count} input(s), got {len(inputs)}")
     x = inputs[0]
-    if op == "add":
-        require(all(y == x for y in inputs), f"add requires identical shapes, got {inputs}")
+    if op in ("add", "mul"):
+        require(all(y == x for y in inputs), f"{op} requires identical shapes, got {inputs}")
+    elif op in ("slice", "expand", "select"):
+        d = axis(p["dim"], len(x))
+        if op == "select":
+            index = p["index"]
+            # The first and last positions exist for any positive symbolic size.
+            extent = x[d] if isinstance(x[d], int) else 1
+            require(
+                type(index) is int and -extent <= index < extent,
+                f"index {index} cannot be verified for axis size {x[d]}",
+            )
+            return (*x[:d], *x[d + 1 :])
+        if op == "expand":
+            require(x[d] == 1, "expand requires a singleton axis")
+            size = positive(p["size"], "size")
+        else:
+            start = positive(p["start"], "start", 0)
+            stop = positive(p["stop"], "stop")
+            require(
+                isinstance(x[d], int) and start < stop <= x[d],
+                "slice needs 0 <= start < stop <= axis size",
+            )
+            size = stop - start
+        return (*x[:d], size, *x[d + 1 :])
+    elif op == "rope":
+        require(isinstance(x[-1], int) and x[-1] % 2 == 0, "rope requires an even numeric width")
     elif op == "concat":
         d = axis(p["dim"], len(x))
         require(
@@ -181,11 +211,11 @@ def infer(node: Node, inputs: list[Tensor]) -> Tensor:
             require(
                 x[1] == positive(p["num_features"], "num_features"), f"channel mismatch for {x}"
             )
-    elif op == "layer_norm" and "normalized_shape" in p:
+    elif op in ("layer_norm", "rms_norm") and "normalized_shape" in p:
         dims = p["normalized_shape"]
         dims = dims if isinstance(dims, list) else [dims]
         require(bool(dims) and x[-len(dims) :] == tuple(dims), f"normalized_shape mismatch for {x}")
-    elif op == "softmax":
+    elif op in ("softmax", "log_softmax"):
         axis(p.get("dim", -1), len(x))
     elif op == "scale":
         require(isinstance(p["factor"], (int, float)), "factor must be numeric")

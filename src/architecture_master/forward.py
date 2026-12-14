@@ -7,10 +7,12 @@ from .torch_import import _LAYERS, _constructor, _layer, _literal
 
 _FUNCTIONS = {
     "relu": "ReLU",
+    "silu": "SiLU",
     "gelu": "GELU",
     "sigmoid": "Sigmoid",
     "tanh": "Tanh",
     "softmax": "Softmax",
+    "log_softmax": "LogSoftmax",
     "flatten": "Flatten",
     "avg_pool2d": "AvgPool2d",
     "max_pool2d": "MaxPool2d",
@@ -162,8 +164,10 @@ class _Importer:
         def expr(node):
             if isinstance(node, ast.Name) and node.id in env:
                 return env[node.id]
-            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.MatMult)):
-                op = "add" if isinstance(node.op, ast.Add) else "matmul"
+            if isinstance(node, ast.BinOp) and isinstance(
+                node.op, (ast.Add, ast.MatMult, ast.Mult)
+            ):
+                op = {ast.Add: "add", ast.MatMult: "matmul", ast.Mult: "mul"}[type(node.op)]
                 return self.emit(
                     op, [expr(node.left), expr(node.right)], {}, op.capitalize(), node, block
                 )
@@ -179,14 +183,15 @@ class _Importer:
                 return self.layer(attrs[func], func, expr(values[0]), node, block, stack)
             if (
                 isinstance(fn, ast.Attribute)
-                and fn.attr in {"flatten", "relu", "sigmoid", "tanh", "softmax", "permute"}
+                and fn.attr
+                in {"flatten", "relu", "sigmoid", "tanh", "softmax", "log_softmax", "permute"}
                 and prefix not in {"torch", "torch.nn.functional"}
             ):
                 func = fn.attr
                 values = [fn.value, *values]
             elif prefix not in {"torch", "torch.nn.functional"}:
                 _unsupported(node, f"function {path}")
-            if func in {"add", "matmul"} and len(values) == 2 and not node.keywords:
+            if func in {"add", "matmul", "mul"} and len(values) == 2 and not node.keywords:
                 return self.emit(func, list(map(expr, values)), {}, func.capitalize(), node, block)
             if (
                 func in {"cat", "concat"}

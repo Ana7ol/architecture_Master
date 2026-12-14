@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from architecture_master import import_sequential, render
+from architecture_master import import_sequential, load_graph, render
 
 HERE = Path(__file__).resolve().parent
 
@@ -36,3 +36,15 @@ if __name__ == "__main__":
         HERE.parent / "docs" / "diagrams" / "transformer-pipeline.svg",
         style="pipeline",
     )
+
+    for slug, source, focus in [
+        ("mnist", "mnist.arch", None),
+        ("deepseek", "deepseek.arch", None),
+        ("routing", "deepseek.arch", "sparse/moe"),
+    ]:
+        render(
+            load_graph(HERE / "gallery" / source),
+            HERE.parent / "docs" / "diagrams" / f"{slug}.svg",
+            style="pipeline",
+            focus=focus,
+        )

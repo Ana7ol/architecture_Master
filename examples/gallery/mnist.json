@@ -1,0 +1,161 @@
+{
+  "name": "Net",
+  "source": "mnist/main.py:Net",
+  "nodes": [
+    {
+      "id": "x",
+      "op": "input",
+      "shape": [
+        "B",
+        1,
+        28,
+        28
+      ],
+      "evidence": "mnist/main.py:20 (caller-supplied shape)"
+    },
+    {
+      "id": "conv2d_1",
+      "op": "conv2d",
+      "inputs": [
+        "x"
+      ],
+      "label": "conv1 · Conv2d",
+      "params": {
+        "in_channels": 1,
+        "out_channels": 32,
+        "kernel_size": 3,
+        "stride": 1
+      },
+      "evidence": "mnist/main.py:21 (layer defined at line 13)"
+    },
+    {
+      "id": "relu_2",
+      "op": "relu",
+      "inputs": [
+        "conv2d_1"
+      ],
+      "label": "ReLU",
+      "evidence": "mnist/main.py:22"
+    },
+    {
+      "id": "conv2d_3",
+      "op": "conv2d",
+      "inputs": [
+        "relu_2"
+      ],
+      "label": "conv2 · Conv2d",
+      "params": {
+        "in_channels": 32,
+        "out_channels": 64,
+        "kernel_size": 3,
+        "stride": 1
+      },
+      "evidence": "mnist/main.py:23 (layer defined at line 14)"
+    },
+    {
+      "id": "relu_4",
+      "op": "relu",
+      "inputs": [
+        "conv2d_3"
+      ],
+      "label": "ReLU",
+      "evidence": "mnist/main.py:24"
+    },
+    {
+      "id": "max_pool2d_5",
+      "op": "max_pool2d",
+      "inputs": [
+        "relu_4"
+      ],
+      "label": "MaxPool2d",
+      "params": {
+        "kernel_size": 2,
+        "stride": 2
+      },
+      "evidence": "mnist/main.py:25"
+    },
+    {
+      "id": "dropout_6",
+      "op": "dropout",
+      "inputs": [
+        "max_pool2d_5"
+      ],
+      "label": "dropout1 · Dropout",
+      "params": {
+        "p": 0.25
+      },
+      "evidence": "mnist/main.py:26 (layer defined at line 15)"
+    },
+    {
+      "id": "flatten_7",
+      "op": "flatten",
+      "inputs": [
+        "dropout_6"
+      ],
+      "label": "Flatten",
+      "params": {
+        "start_dim": 1
+      },
+      "evidence": "mnist/main.py:27"
+    },
+    {
+      "id": "linear_8",
+      "op": "linear",
+      "inputs": [
+        "flatten_7"
+      ],
+      "label": "fc1 · Linear",
+      "params": {
+        "in_features": 9216,
+        "out_features": 128
+      },
+      "evidence": "mnist/main.py:28 (layer defined at line 17)"
+    },
+    {
+      "id": "relu_9",
+      "op": "relu",
+      "inputs": [
+        "linear_8"
+      ],
+      "label": "ReLU",
+      "evidence": "mnist/main.py:29"
+    },
+    {
+      "id": "dropout_10",
+      "op": "dropout",
+      "inputs": [
+        "relu_9"
+      ],
+      "label": "dropout2 · Dropout",
+      "params": {
+        "p": 0.5
+      },
+      "evidence": "mnist/main.py:30 (layer defined at line 16)"
+    },
+    {
+      "id": "linear_11",
+      "op": "linear",
+      "inputs": [
+        "dropout_10"
+      ],
+      "label": "fc2 · Linear",
+      "params": {
+        "in_features": 128,
+        "out_features": 10
+      },
+      "evidence": "mnist/main.py:31 (layer defined at line 18)"
+    },
+    {
+      "id": "log_softmax_12",
+      "op": "log_softmax",
+      "inputs": [
+        "linear_11"
+      ],
+      "label": "LogSoftmax",
+      "params": {
+        "dim": 1
+      },
+      "evidence": "mnist/main.py:32"
+    }
+  ]
+}

@@ -155,7 +155,7 @@ def build_project(
         options = [c["entry"] for c in scan["candidates"] if c["kind"] != "inspect"]
         if len(options) != 1 or scan["truncated"]:
             raise ValueError(
-                "run archmaster scan and specify --entry path.py:Class, a literal Sequential .py file, or a graph .json"
+                "run archmaster scan and specify --entry path.py:Class, a literal Sequential .py file, or a graph .json or .arch"
             )
         target = options[0]
 
@@ -163,10 +163,10 @@ def build_project(
     path = _inside(root, name)
     destination = Path(output) if output is not None else _inside(root, config.output)
     shape = input_shape if input_shape is not None else config.input_shape
-    if path.suffix == ".json" and not sep:
+    if path.suffix in {".json", ".arch"} and not sep:
         return build_model(path, destination, input_shape=shape)
     if path.suffix != ".py" or not path.is_file() or path.stat().st_size > 2097152:
-        raise ValueError("entry must be a .json graph or a Python file up to 2 MiB")
+        raise ValueError("entry must be a .json or .arch graph or a Python file up to 2 MiB")
     if not shape:
         raise ValueError("specify --shape or input_shape in architecture.toml")
     shape = TypeAdapter(Shape).validate_python(shape, strict=True)

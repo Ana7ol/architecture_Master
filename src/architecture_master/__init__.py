@@ -3,6 +3,7 @@
 from .build import build_model
 from .explorer import render_html
 from .graph import Analysis, analyze
+from .language import compile_arch, load_graph
 from .model import Architecture, Block, Node
 from .motion import render_movie
 from .pipeline import render_pipeline
@@ -20,8 +21,10 @@ __all__ = [
     "analyze",
     "build_model",
     "build_project",
+    "compile_arch",
     "import_sequential",
     "inspect_source",
+    "load_graph",
     "render",
     "render_html",
     "render_movie",

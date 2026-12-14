@@ -50,6 +50,21 @@ def test_stdio_roundtrip(tmp_path):
             assert error.isError
             guide = (await call("graph_guide")).structuredContent
             await call("validate_architecture", graph=guide["example"])
+            source = guide["arch"]["example"]
+            inline = (await call("compile_architecture", source=source)).structuredContent
+            await call("validate_architecture", graph=inline)
+            stored = (
+                await call("compile_architecture", source=source, filename="text.arch")
+            ).structuredContent
+            assert stored["report"]["shapes"]["y"] == ["B", 64]
+            await call("validate_architecture", graph=stored["path"])
+            await call("build_model", graph=stored["path"], name="from_text")
+            assert (tmp_path / "outputs/from_text/model.json").exists()
+            assert (
+                await client.call_tool(
+                    "compile_architecture", {"source": source, "filename": "../bad.arch"}
+                )
+            ).isError
             image = await call("inspect_source", path="input.png")
             assert image.content[1].mimeType == "image/png"
             assert "81" in image.content[0].text

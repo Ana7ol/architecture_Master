@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .build import build_model
 from .graph import analyze
+from .language import load_graph
 from .model import Architecture
 from .project import build_project, scan_project
 from .render import render
@@ -33,13 +34,15 @@ def main(argv: list[str] | None = None) -> None:
     )
     for sub in (scan, project):
         sub.add_argument("directory", type=Path, nargs="?", default=Path("."))
-    project.add_argument("--entry", help="relative module.py:Class, sequential.py or graph.json")
+    project.add_argument(
+        "--entry", help="relative module.py:Class, sequential.py graph.json or graph.arch"
+    )
     project.add_argument("--shape", help="dimensions for the Python input, e.g. B,3,32,32")
     project.add_argument("-o", "--output", type=Path, help="new output directory")
     bundle = commands.add_parser(
         "build", help="build an interactive model, editable graph, SVG and validation report"
     )
-    bundle.add_argument("source", type=Path, help="graph JSON or a Python nn.Sequential")
+    bundle.add_argument("source", type=Path, help="graph .arch, .json or a Python nn.Sequential")
     bundle.add_argument("-o", "--output", type=Path, required=True, help="new output directory")
     bundle.add_argument("--shape", help="input dimensions for Python source, e.g. B,3,32,32")
     commands.add_parser("schema", help="print the JSON Schema")
@@ -55,6 +58,9 @@ def main(argv: list[str] | None = None) -> None:
     code.add_argument("source", type=Path)
     code.add_argument("--shape", required=True, help="e.g. B,3,32,32")
     code.add_argument("-o", "--output", required=True, type=Path)
+    compile_cmd = commands.add_parser("compile", help="compile a .arch diagram to editable JSON")
+    compile_cmd.add_argument("source", type=Path)
+    compile_cmd.add_argument("-o", "--output", type=Path, help="new .json file (default stdout)")
     validate = commands.add_parser(
         "validate", help="check the graph and report every node's dimensions"
     )
@@ -97,6 +103,20 @@ def main(argv: list[str] | None = None) -> None:
         destination = getattr(args, "output", None) or getattr(args, "preview", None)
         if destination and args.source.resolve() == destination.resolve():
             raise ValueError("use a different file for output")
+        if args.command == "compile":
+            if args.source.suffix.lower() != ".arch":
+                raise ValueError("compile needs an .arch file")
+            data = load_graph(args.source).model_dump_json(indent=2, exclude_defaults=True)
+            if args.output:
+                if args.output.suffix.lower() != ".json":
+                    raise ValueError("choose a .json output")
+                args.output.parent.mkdir(exist_ok=True, parents=True)
+                with args.output.open("x", encoding="utf-8") as file:
+                    file.write(data + "\n")
+                print(args.output)
+            else:
+                print(data)
+            return
         if args.command == "inspect":
             text, png = inspect_source(args.source, args.page, bool(args.preview))
             print(text)
@@ -122,7 +142,7 @@ def main(argv: list[str] | None = None) -> None:
             args.output.write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
             print(args.output)
             return
-        result = analyze(Architecture.model_validate_json(args.source.read_bytes()))
+        result = analyze(load_graph(args.source))
         if args.command == "validate":
             print(json.dumps(result.report(), indent=2))
         else:

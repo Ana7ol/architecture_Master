@@ -45,12 +45,17 @@ Settings go in `params`. Omit optional settings to use the defaults below. Unkno
 | `permute` | `dims` | Give every axis once in the new order. Negative axes count from the end. |
 | `flatten` | None | Merge numeric axes from `start_dim=1` through `end_dim=-1`, inclusive. |
 | `matmul` | None | Two tensors with equal batch axes and matching inner dimensions. |
-| `add` | None | At least two identically shaped tensors. No implicit broadcasting. |
+| `slice` | `dim`, `start`, `stop` | Nonempty, zero-based interval on a numeric axis. Stop is exclusive. |
+| `select` | `dim`, `index` | Pick a position and remove its axis. For symbolic sizes use 0 or −1. |
+| `expand` | `dim`, `size` | Broadcast a singleton axis to the specified size. |
+| `rope` | None | Rotary position embedding preserves shape and requires an even numeric trailing width. |
+| `rms_norm` | None | Optional `normalized_shape` checks the trailing dimensions. |
+| `add`, `mul` | None | At least two identically shaped tensors. No implicit broadcasting. |
 | `concat` | `dim` | Sum sizes on the numeric concatenation axis. All other dimensions must match. |
 | `batch_norm`, `layer_norm` | None | Optional `num_features` checks axis 1 or `normalized_shape` checks the trailing dimensions, respectively. |
-| `softmax`, `dropout` | None | Preserve shape. Optional `dim=-1` or `p=0.5`, respectively. |
+| `softmax` or `log_softmax`, `dropout` | None | Preserve shape. Optional `dim=-1` or `p=0.5`, respectively. |
 | `scale` | `factor` | Scalar multiplication. |
-| `relu`, `gelu`, `sigmoid`, `tanh`, `mask`, `identity` | None | Shape-preserving unary operations. Describe the mask in the label. |
+| `relu`, `silu`, `gelu`, `sigmoid`, `tanh`, `mask`, `identity` | None | Shape-preserving unary operations. Describe the mask in the label. |
 | `custom` | None | Supply inputs, a label and an explicit output shape. The report lists these IDs as unchecked. |
 
 Spatial operators use batch, channels, height, width order. Spatial arguments are integers or pairs. Convolution and pooling use floor rounding. The validator checks tensor dimensions only. It does not evaluate tensor values, data types, learned weights, or the execution of a model.

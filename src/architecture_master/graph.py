@@ -86,7 +86,8 @@ def analyze(graph: Architecture | dict) -> Analysis:
                 require(tuple(node.shape) == shape, f"asserted {node.shape}, inferred {shape}")
             shapes[key] = shape
         except ValueError as exc:
-            raise ValueError(f"{key}: {exc}") from exc
+            note = f" ({node.evidence})" if node.evidence else ""
+            raise ValueError(f"{key}: {exc}{note}") from exc
 
     outputs = [key for key, users in consumers.items() if not users]
     exits = {}

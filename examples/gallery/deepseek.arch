@@ -1,0 +1,92 @@
+# DeepSeek-V3 inference · config_671B.json. Evidence lines refer to model.py.
+model("DeepSeek-V3 · 671B",
+      source="https://github.com/deepseek-ai/DeepSeek-V3/blob/9b4e9788e4a3a731f7567338ed15d3ec549ce03b/inference/model.py",
+      description="Single-rank prefill, T > 1, start_pos = 0. Explicit naive MLA branch. Logical tensor axes, no cached prefix. Expert slots represent sparse execution. Routing and dispatch use declared shapes.")
+
+# A template produces a separate expandable block at each call site.
+def mla(x):
+    norm = rms_norm(x, normalized_shape=7168, label="Pre-norm", evidence="L717, 733")
+    with block("query", "Query · 128 heads", evidence="L427–429, 463–466, 472"):
+        low = linear(norm, in_features=7168, out_features=1536, label="Compress Q")
+        qnorm = rms_norm(low, normalized_shape=1536, label="RMSNorm")
+        high = linear(qnorm, out_features=24576, label="Expand Q")
+        heads = reshape(high, shape=[B,T,128,192], label="Split heads")
+        content = slice(heads, dim=-1, start=0, stop=128, label="Content")
+        position = slice(heads, dim=-1, start=128, stop=192, label="Position")
+        phase = rope(position, label="Rotate Q")
+        q = concat(content, phase, dim=-1, label="Query")
+    with block("kv", "Latent keys & values", evidence="L430–432, 467–476"):
+        latent = linear(norm, in_features=7168, out_features=576, label="KV + position")
+        compressed = slice(latent, dim=-1, start=0, stop=512, label="KV latent")
+        knorm = rms_norm(compressed, normalized_shape=512, label="RMSNorm")
+        expanded = linear(knorm, out_features=32768, label="Expand KV")
+        pairs = reshape(expanded, shape=[B,T,128,256], label="Split heads")
+        kcontent = slice(pairs, dim=-1, start=0, stop=128, label="Key content")
+        v = slice(pairs, dim=-1, start=128, stop=256, label="Values")
+        rotary = slice(latent, dim=-1, start=512, stop=576, label="Shared position")
+        axis = reshape(rotary, shape=[B,T,1,64], label="Insert head axis")
+        rotated = rope(axis, label="Rotate K")
+        shared = expand(rotated, dim=2, size=128, label="Share across heads")
+        k = concat(kcontent, shared, dim=-1, label="Keys")
+    with block("attention", "Causal attention", evidence="L479, 488–492 · einsums expressed head-first"):
+        queries = permute(q, dims=[0,2,1,3], label="Q")
+        keys = permute(k, dims=[0,2,3,1], label="K transposed")
+        values = permute(v, dims=[0,2,1,3], label="V")
+        scores = matmul(queries, keys, expect=[B,128,T,T], label="Q × Kᵀ")
+        scaled = scale(scores, factor=0.1352337788608801, evidence="L56, 81–86, 434–437 · YaRN scaling")
+        masked = mask(scaled, label="Causal mask", evidence="L488–489, 787–789")
+        weights = softmax(masked, dim=-1, label="Attention weights")
+        mixed = matmul(weights, values, expect=[B,128,T,128], label="Weights × V")
+        tokens = permute(mixed, dims=[0,2,1,3], label="Token order")
+    joined = flatten(tokens, start_dim=2, label="Join heads", evidence="L496")
+    projected = linear(joined, in_features=16384, out_features=7168, label="Output projection", evidence="L433, 496")
+    out = add(x, projected, label="Residual", evidence="L733")
+    return out
+
+def expert(x):
+    gate = linear(x, in_features=7168, out_features=2048, label="Gate projection")
+    active = silu(gate, label="SiLU")
+    up = linear(x, in_features=7168, out_features=2048, label="Up projection")
+    product = mul(active, up, label="Gated product")
+    out = linear(product, in_features=2048, out_features=7168, label="Down projection")
+    return out
+
+tokens = input([B,T], label="Token IDs", evidence="L784–786 · full prompt")
+embedded = embedding(tokens, num_embeddings=129280, embedding_dim=7168, label="Embedding", evidence="L764, 785 · config_671B.json")
+
+with block("dense", "Dense decoder", repeat=3, evidence="L716, 733–734, 766–767 · layers 0–2"):
+    first = mla(embedded, label="Latent attention")
+    pre = rms_norm(first, normalized_shape=7168, label="Pre-norm")
+    with block("ffn", "Dense SwiGLU", evidence="L518–532 · inter_dim 18432"):
+        gate = linear(pre, out_features=18432, label="Gate projection")
+        act = silu(gate, label="SiLU")
+        up = linear(pre, out_features=18432, label="Up projection")
+        hidden = mul(act, up, label="Gated product")
+        down = linear(hidden, in_features=18432, out_features=7168, label="Down projection")
+    dense_out = add(first, down, label="Residual")
+
+with block("sparse", "MoE decoder", repeat=58, evidence="L716, 733–734, 766–767 · layers 3–60"):
+    second = mla(dense_out, label="Latent attention")
+    state = rms_norm(second, normalized_shape=7168, label="Pre-norm")
+    with block("moe", "Mixture of experts", evidence="L679–693 · retain B,T axes instead of flattening tokens"):
+        with block("router", "Router · 8 of 256", evidence="L556–565, 575–598 · config_671B.json"):
+            raw = linear(state, in_features=7168, out_features=256, label="Expert scores")
+            probabilities = sigmoid(raw, label="Affinity")
+            groups = reshape(probabilities, shape=[B,T,8,32], label="8 groups of 32")
+            picks = custom(groups, shape=[B,T,8], label="Select 8 experts", evidence="L582–593 · add bias, sum top 2 per group, keep 4 groups, top 8 IDs")
+            weights = custom(probabilities, picks, shape=[B,T,8], label="Gather & normalize", evidence="L594–596 · unadjusted scores, normalize over 8")
+            scaled = scale(weights, factor=2.5, label="Route scale")
+        slots = custom(state, picks, shape=[B,T,8,7168], label="Sparse dispatch", evidence="L683–689 · conceptual slots for selected independent expert weights")
+        routed = expert(slots, label="Routed experts", evidence="L619–633, 665–666, 689 · one SwiGLU per active slot")
+        shared = expert(state, label="Shared expert", evidence="L518–532, 667, 690 · one shared expert")
+        with block("combine", "Weighted sum", evidence="L689 · sum over active experts as a batched dot product"):
+            row = reshape(scaled, shape=[B,T,1,8], label="Route weights")
+            summed = matmul(row, routed, label="Combine 8 outputs")
+            mix = reshape(summed, shape=[B,T,7168], label="Expert mixture")
+        merged = add(mix, shared, label="Add shared expert")
+    sparse_out = add(second, merged, label="Residual")
+
+with block("readout", "Last token", evidence="L768–769, 792–793"):
+    normalized = rms_norm(sparse_out, normalized_shape=7168, label="Final RMSNorm")
+    last_token = select(normalized, dim=1, index=-1, label="Select last token")
+logits = linear(last_token, in_features=7168, out_features=129280, label="Vocabulary logits", expect=[B,129280], evidence="L769, 793–798 · full vocabulary")

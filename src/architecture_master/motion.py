@@ -55,7 +55,7 @@ class _Film:
                     color = _GOLD
                 elif kind == "input":
                     color = _MINT
-                elif kind in {"matmul", "add", "softmax"}:
+                elif kind in {"matmul", "add", "softmax", "log_softmax"}:
                     color = _LILAC
                 self.colors[key] = color
 

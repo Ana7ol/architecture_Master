@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .explorer import render_html
 from .graph import Analysis, analyze
+from .language import load_graph
 from .model import Architecture
 from .render import render_svg
 from .torch_import import import_sequential
@@ -20,9 +21,9 @@ def _load(
     if isinstance(graph, (Path, str)):
         source = Path(graph)
         suffix = source.suffix.lower()
-        if suffix not in {".json", ".py"}:
+        if suffix not in {".json", ".arch", ".py"}:
             raise ValueError(
-                "Build a .json graph or a .py Sequential. Inspect other sources first."
+                "Build a .json or .arch graph or a .py Sequential. Inspect other sources first."
             )
         limit = 2 if suffix == ".py" else 4
         if not source.is_file() or source.stat().st_size > limit * 1024**2:
@@ -33,7 +34,7 @@ def _load(
             return analyze(
                 import_sequential(source.read_text(encoding="utf-8-sig"), input_shape, source.stem)
             )
-        graph = Architecture.model_validate_json(source.read_bytes())
+        graph = load_graph(source)
     if input_shape is not None:
         raise ValueError("input_shape applies only to Python files. Edit the graph's input nodes.")
     return analyze(graph.graph if isinstance(graph, Analysis) else graph)

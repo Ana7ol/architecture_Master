@@ -1,0 +1,18 @@
+# Same operations as the static import, grouped for presentation.
+model("MNIST · Digit classifier", source="pytorch/examples · mnist/main.py:Net")
+image = input([B, 1, 28, 28], label="Digit image", evidence="main.py:20 · MNIST input")
+with block("features", "Feature extraction", evidence="main.py:13–14, 21–24"):
+    conv1 = conv2d(image, in_channels=1, out_channels=32, kernel_size=3)
+    a = relu(conv1)
+    conv2 = conv2d(a, in_channels=32, out_channels=64, kernel_size=3)
+    b = relu(conv2)
+with block("pool", "Downsample", evidence="main.py:15, 25–26"):
+    small = max_pool2d(b, kernel_size=2, expect=[B, 64, 12, 12])
+    maps = dropout(small, p=0.25)
+vector = flatten(maps, expect=[B, 9216], evidence="main.py:27")
+with block("head", "Classifier", evidence="main.py:16–18, 28–31"):
+    hidden = linear(vector, in_features=9216, out_features=128)
+    activated = relu(hidden)
+    masked = dropout(activated, p=0.5)
+    logits = linear(masked, in_features=128, out_features=10)
+digits = log_softmax(logits, dim=1, label="Log probabilities", evidence="main.py:32")

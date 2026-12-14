@@ -44,23 +44,24 @@ def _glyph(c: Card, output: bool, operations: set[str]):
             for x in range(7)
             for y in range(7)
         )
-    if op in {"layer_norm", "batch_norm"}:
+    if op in {"layer_norm", "batch_norm", "rms_norm"}:
         return (
             '<path d="M-39 24H39M0 -33V31" stroke="currentColor" opacity=".5"/>'
             '<path d="M-38 24C-12 24 -14 -26 0 -26S12 24 38 24Z" '
             'stroke="currentColor" stroke-width="2.5" fill-opacity=".26"/>'
         )
-    if op in {"add", "matmul"}:
-        angle = 45 if op == "matmul" else 0
+    if op in {"add", "matmul", "mul"}:
+        angle = 45 if op != "add" else 0
         return (
             f'<circle r="35" fill-opacity=".09" stroke="currentColor" stroke-width="2"/>'
             f'<circle r="28" fill="none" stroke="currentColor" stroke-opacity=".3"/>'
             f'<path transform="rotate({angle})" d="M-13 0H13M0 -13V13" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'
         )
-    if op in {"relu", "sigmoid", "gelu", "tanh", "scale"}:
+    if op in {"relu", "sigmoid", "silu", "gelu", "tanh", "scale"}:
         line = {
             "relu": "M-33 10H0L30 -26",
             "scale": "M-30 27L30 -27",
+            "silu": "M-34 10C-6 10 -12 23 0 10L32 -27",
             "gelu": "M-34 10C-6 10 -12 23 0 10L32 -27",
         }.get(op, "M-36 19C20 19 -20 -19 36 -19")
         return (
@@ -75,7 +76,7 @@ def _glyph(c: Card, output: bool, operations: set[str]):
             for y in rows
         )
         return f'<path d="{wires}" stroke="currentColor" stroke-width="1.2" opacity=".55"/>{dots}'
-    if op == "softmax" or output and len(c.shapes[0]) < 4:
+    if op in {"softmax", "log_softmax"} or output and len(c.shapes[0]) < 4:
         return "".join(
             f'<rect x="{i * 11 - 42}" y="{-h / 2}" width="8" height="{h}" rx="4" fill-opacity="{0.4 + h / 118:.2f}"/>'
             for i, h in enumerate((16, 32, 58, 78, 43, 24, 52, 21))

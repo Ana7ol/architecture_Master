@@ -27,9 +27,11 @@ Use `graph_guide` for the schema, operator parameters and example. With the CLI,
 3. Keep unrelated axes distinct. For cross-attention, `[B,H,T,D]` multiplied by transposed keys `[B,H,D,S]` yields `[B,H,T,S]`. For a CNN, trace both branches of a shortcut through any stride or projection before adding them.
 4. Use `validate_architecture` to investigate mismatches at their source. Reserve `custom` for unsupported operations with a stated output shape. Report these as unchecked. Shape agreement alone cannot verify the interpretation of a source.
 
+For compact diagram text, use the `.arch` example from `graph_guide`. Call `compile_architecture(source, filename="model.arch")` and pass the returned path to `build_model`. Supply `expect` for known output dimensions and evidence for inferred steps. Nest named blocks for drill-down views. See `docs/language.md` for templates.
+
 ## Deliver the requested view
 
-For an interactive model call `build_model(graph, name)` with a graph object or relative JSON path and a fresh directory name. The CLI equivalent is `archmaster build model.json -o outputs/demo`. Check `report.json` for unchecked operations and missing evidence. Open `index.html`, inspect a block and compare its incoming edges, output dimensions and repeat count with the evidence.
+For an interactive model call `build_model(graph, name)` with a graph object or relative JSON or .arch path and a fresh directory name. The CLI equivalent is `archmaster build model.json -o outputs/demo`. Check `report.json` for unchecked operations and missing evidence. Open `index.html`, inspect a block and compare its incoming edges, output dimensions and repeat count with the evidence.
 
 For a single figure use `render_architecture` or `archmaster render`. Choose `style="pipeline"` for a horizontal illustration, `style="volumes"` for a linear CNN view, or `focus="decoder/cross"` for attention internals. Use MP4 for a requested walkthrough with the optional Manim backend. Check the result for overlaps and legibility.
 
