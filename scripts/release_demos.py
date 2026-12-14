@@ -74,11 +74,19 @@ def generate(root):
 
     files = []
     for model, extra in [
+        (residual, []),
         (transformer, ["cross-attention.svg"]),
         (resnet, ["shortcut.svg", "volumes.svg"]),
         (classifier, ["volumes.svg"]),
     ]:
-        for name in ["index.html", "model.json", "report.json", "overview.svg", *extra]:
+        for name in [
+            "index.html",
+            "model.json",
+            "report.json",
+            "overview.svg",
+            "pipeline.svg",
+            *extra,
+        ]:
             path = model / name
             if path.suffix == ".svg":
                 tree = ElementTree.parse(path)
