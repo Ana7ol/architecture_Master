@@ -10,16 +10,20 @@ from .model import Architecture
 from .view import Card, View, layout, project
 
 
+def _xml(value: str) -> str:
+    """PDF extractors can leave non-XML control characters even in tooltips."""
+    return escape(re.sub(r"[\x00-\x1f\ud800-\udfff\ufffe\uffff]", " ", value))
+
+
 def _text(x, y, value, size, color, weight=400, *, mono=False, anchor="start", limit=None):
     value = str(value)
     if limit:
         units = sum(1 if east_asian_width(c) in ("W", "F") or c in "MW@" else 0.64 for c in value)
         size = min(size, round(limit / max(1, units), 2))
     face = "Menlo,DejaVu Sans Mono,monospace" if mono else "Arial,DejaVu Sans,sans-serif"
-    clean = re.sub(r"[\x00-\x1f\ud800-\udfff\ufffe\uffff]", " ", value)
     return (
         f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{face}" '
-        f'font-size="{size}" font-weight="{weight}" fill="{color}">{escape(clean)}</text>'
+        f'font-size="{size}" font-weight="{weight}" fill="{color}">{_xml(value)}</text>'
     )
 
 
@@ -53,7 +57,7 @@ def _card(key: str, card: Card, x, y, w, h, terminal: bool):
     left, top = x - w // 2, y - h // 2
     parts = [
         f'<g data-node="{key}" transform="translate({left} {top})">',
-        f"<title>{escape(card.details)}</title>",
+        f"<title>{_xml(card.details)}</title>",
         f'<rect width="{w}" height="{h}" rx="11" stroke="{border}" stroke-width="1.4" fill="{bg}"/>',
         f'<g transform="translate(15 {h // 2 - 12})" stroke="{accent}" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">',
         _icon(card.kind),
@@ -105,7 +109,7 @@ def _draw(view: View) -> str:
     height = cursor - 6
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-        f"<title>{escape(view.title)}</title>",
+        f"<title>{_xml(view.title)}</title>",
         (
             '<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">'
             '<circle cx="2" cy="2" r="0.85" fill="#dbe4ed"/></pattern></defs>'

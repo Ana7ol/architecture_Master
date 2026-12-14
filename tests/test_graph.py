@@ -150,3 +150,42 @@ def test_cli_import_validate_render(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["render", graph, "-o", graph])
     assert json.loads(Path(graph).read_text())["name"] == "classifier"
+
+
+def test_pdf_control_characters_do_not_break_svg_metadata():
+    graph = {"name": "PDF\x0c example", "nodes": [{**X, "evidence": "Fig\x02 1 < 2 & 3"}]}
+    svg = render_svg(graph)
+    root = ElementTree.fromstring(svg)
+    assert "Fig  1 < 2 & 3" in "".join(root.itertext())
+    assert graph["nodes"][0]["evidence"].startswith("Fig\x02")
+
+
+def test_nested_collapse_cycle_detected_before_rendering():
+    graph = {
+        "name": "Reentry",
+        "blocks": {"outer": {"label": "Outer"}, "outer/tower": {"label": "Tower"}},
+        "nodes": [
+            {**X, "block": "outer/tower"},
+            {"id": "h", "op": "relu", "inputs": ["x"], "block": "outer"},
+            {"id": "out", "op": "relu", "inputs": ["h"], "block": "outer/tower"},
+        ],
+    }
+    with pytest.raises(ValueError, match=r"depth 1 creates a cycle.*outer/tower"):
+        analyze(graph)
+    graph["nodes"][-1]["block"] = "outer"
+    assert analyze(graph).outputs == ["out"]
+
+
+def test_sibling_groups_cannot_create_an_apparent_cycle():
+    graph = {
+        "name": "Siblings",
+        "blocks": {"a": {"label": "A"}, "b": {"label": "B"}},
+        "nodes": [
+            {**X, "block": "a"},
+            {**X, "id": "y", "block": "b"},
+            {"id": "z", "op": "relu", "inputs": ["x"], "block": "b"},
+            {"id": "w", "op": "relu", "inputs": ["y"], "block": "a"},
+        ],
+    }
+    with pytest.raises(ValueError, match="collapsing blocks"):
+        analyze(graph)

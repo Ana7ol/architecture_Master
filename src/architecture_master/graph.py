@@ -33,6 +33,30 @@ def order(dependencies: dict[str, list[str]]) -> list[str]:
         raise ValueError(f"cycle through {' -> '.join(exc.args[1])}") from None
 
 
+def _check_block_order(graph: Architecture) -> None:
+    """A path may not leave a collapsed block and then re-enter it.
+
+    Check every cut of the hierarchy. Validating blocks one at a time misses
+    cycles formed only by contracting two sibling blocks simultaneously.
+    """
+    paths = {node.id: node.block.split("/") if node.block else [] for node in graph.nodes}
+    for depth in range(max(map(len, paths.values()))):
+        owners = {
+            key: "block:" + "/".join(path[: depth + 1]) if len(path) > depth else key
+            for key, path in paths.items()
+        }
+        deps = {key: [] for key in owners.values()}
+        for node in graph.nodes:
+            target = owners[node.id]
+            deps[target].extend(owners[p] for p in node.inputs if owners[p] != target)
+        try:
+            order(deps)
+        except ValueError as exc:
+            raise ValueError(
+                f"collapsing blocks at depth {depth} creates a {exc}. Split the interleaved blocks."
+            ) from exc
+
+
 def analyze(graph: Architecture | dict) -> Analysis:
     """Check graph structure, infer every tensor and verify repeated block boundaries."""
     if not isinstance(graph, Architecture):
@@ -83,4 +107,5 @@ def analyze(graph: Architecture | dict) -> Analysis:
             shapes[state] == shapes[exits[path][0]],
             f"{path}: repeat must preserve shape of {state}",
         )
+    _check_block_order(graph)
     return Analysis(graph, nodes, shapes, outputs, members, exits)
