@@ -76,7 +76,7 @@ The static parser follows a single input through a straight-line `forward(self, 
 
 For dynamic routing, cross-file modules or other frameworks, inspect the numbered source with `archmaster inspect model.py` or MCP `inspect_source`. Have the agent trace the chosen forward pass, record file and line references in each node’s `evidence` and flag assumptions. Use the [graph reference](graph.md) to encode the operations. Preserve uncertain dimensions as named symbols where supported. The report lists any `custom` operations whose output shapes you supplied manually.
 
-To make that graph the maintained project entry, save it as `mygraph.json` and use this alternative configuration. The graph supplies its own input shapes.
+To make that graph the maintained project entry, save it as [a .arch file](language.md) or `mygraph.json` and use this alternative configuration. The graph supplies its own input shapes.
 
 ```toml
 [model]
@@ -84,7 +84,7 @@ entry = "mygraph.json"
 output = "outputs/reconstruction"
 ```
 
-Run `archmaster project` again. Check the graph against source changes before rebuilding, since a JSON entry reads the saved graph directly.
+Run `archmaster project` again. Check the graph against source changes before rebuilding, since a JSON or .arch entry reads the saved graph directly.
 
 ## Build diagrams on every pull request
 
@@ -102,10 +102,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: Ana7ol/architecture_Master@feature/visual-studio
+      - uses: Ana7ol/architecture_Master@main
         with:
           directory: .
           artifact: model-review
 ```
 
-The example tracks the feature branch. Pin a reviewed commit for production. Omit the configuration file by adding `entry: model.py:Net` and `shape: B,3,32,32` under `with`. For a monorepo, set `directory` to the model project and give each job a distinct artifact name. The bundle includes model structure and evidence, so match workflow access to the project’s sharing requirements.
+The example tracks the default branch. Pin a reviewed commit for production. Omit the configuration file by adding `entry: model.py:Net` and `shape: B,3,32,32` under `with`. For a monorepo, set `directory` to the model project and give each job a distinct artifact name. The bundle includes model structure and evidence, so match workflow access to the project’s sharing requirements.

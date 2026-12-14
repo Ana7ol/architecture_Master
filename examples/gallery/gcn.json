@@ -1,0 +1,30 @@
+{
+  "name": "GCN · Cora",
+  "description": "Two rounds of message passing turn 1,433 features per paper into probabilities over seven topics. Both layers use the same normalized citation graph.",
+  "source": "https://arxiv.org/pdf/1609.02907",
+  "blocks": {
+    "hidden": {"label": "Hidden layer"},
+    "hidden/messages": {"label": "Mix neighbors"},
+    "readout": {"label": "Class scores"}
+  },
+  "nodes": [
+    {"id": "features", "op": "input", "label": "Paper features", "shape": [2708, 1433],
+     "evidence": "p. 5, Table 1. Cora has 2,708 papers and 1,433 features per paper."},
+    {"id": "adjacency", "op": "input", "label": "Normalized graph", "shape": [2708, 2708],
+     "evidence": "p. 3, §3 and p. 6, citation networks. Supply the undirected adjacency with self-loops and symmetric degree normalization already applied."},
+
+    {"id": "project", "op": "linear", "label": "Feature projection", "block": "hidden/messages", "inputs": ["features"], "params": {"in_features": 1433, "out_features": 16},
+     "evidence": "p. 3, Eq. 9 and p. 7, experimental setup. Multiply by W0 first, with 16 hidden units."},
+    {"id": "aggregate", "op": "matmul", "label": "Aggregate features", "block": "hidden/messages", "inputs": ["adjacency", "project"],
+     "evidence": "p. 3, Eq. 9. Left multiplication mixes each paper's projection with its neighbors."},
+    {"id": "hidden_relu", "op": "relu", "label": "ReLU", "block": "hidden", "inputs": ["aggregate"],
+     "evidence": "p. 3, Eq. 9. ReLU follows the first propagation step."},
+
+    {"id": "logits", "op": "linear", "label": "Topic projection", "block": "readout", "inputs": ["hidden_relu"], "params": {"in_features": 16, "out_features": 7},
+     "evidence": "p. 3, Eq. 9 and p. 5, Table 1. W1 maps hidden features into seven Cora class channels."},
+    {"id": "scores", "op": "matmul", "label": "Aggregate scores", "block": "readout", "inputs": ["adjacency", "logits"],
+     "evidence": "p. 3, Eq. 9. Apply the same normalized graph to the topic scores."},
+    {"id": "topics", "op": "softmax", "label": "Topic probabilities", "inputs": ["scores"], "params": {"dim": 1}, "shape": [2708, 7],
+     "evidence": "p. 4, §3. Row-wise softmax yields a class distribution for each paper."}
+  ]
+}

@@ -3,6 +3,7 @@
 After [installation](../README.md), run any of the examples below from the repository root. Each command creates a new directory. Choose a new name when rebuilding to preserve earlier results.
 
 ```sh
+archmaster build examples/gallery/deepseek.arch -o outputs/deepseek
 archmaster build examples/transformer.json -o outputs/transformer
 archmaster build examples/resnet.json -o outputs/resnet
 archmaster build examples/classifier.py --shape B,3,32,32 -o outputs/classifier

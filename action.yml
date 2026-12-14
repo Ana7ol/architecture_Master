@@ -5,7 +5,7 @@ inputs:
     description: Project directory relative to the checkout
     default: "."
   entry:
-    description: Override the architecture.toml entry (model.py:Net or graph.json)
+    description: Override the architecture.toml entry (model.py:Net, graph.arch or graph.json)
     default: ""
   shape:
     description: Override the Python input shape (for example B,3,32,32)

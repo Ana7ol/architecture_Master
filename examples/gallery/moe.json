@@ -1,0 +1,46 @@
+{
+  "name": "Sparse MoE · 4 of 32",
+  "description": "For each token, the router selects four of 32 experts. The same indices determine the expert slots and the weights for combining their predictions.",
+  "source": "https://arxiv.org/pdf/1701.06538",
+  "blocks": {
+    "router": {"label": "Top-4 router"},
+    "weights": {"label": "Mixing weights"},
+    "experts": {"label": "Active experts"},
+    "experts/mlp": {"label": "Expert MLP"},
+    "combine": {"label": "Weighted sum"}
+  },
+  "nodes": [
+    {"id": "tokens", "op": "input", "label": "Token states", "shape": ["B", "T", 512],
+     "evidence": "p. 14, Appendix C.1. The input to the flat MoE layer has width 512. B and T index batches and time steps."},
+
+    {"id": "scores", "op": "linear", "label": "32 router scores", "block": "router", "inputs": ["tokens"], "params": {"in_features": 512, "out_features": 32},
+     "evidence": "p. 4, Eqs. 3–5 and p. 14, Appendix C.1. Use the clean gate scores for MoE-32 at inference."},
+    {"id": "indices", "op": "custom", "label": "Top-4 indices", "block": "router", "inputs": ["scores"], "shape": ["B", "T", 4],
+     "evidence": "p. 4, Eq. 5 and p. 14, Appendix C.1. Represent the retained experts by four indices per token. Selection is unchecked."},
+
+    {"id": "selected", "op": "custom", "label": "Gather scores", "block": "weights", "inputs": ["scores", "indices"], "shape": ["B", "T", 4],
+     "evidence": "p. 4, Eqs. 3–5. Gather the selected scores in slot order instead of storing negative infinity for inactive experts. Indexing is unchecked."},
+    {"id": "gates", "op": "softmax", "label": "Normalize weights", "block": "weights", "inputs": ["selected"], "params": {"dim": -1},
+     "evidence": "p. 4, Eq. 3. Normalize across the four retained scores for each token."},
+    {"id": "row", "op": "reshape", "label": "Weight row", "block": "weights", "inputs": ["gates"], "params": {"shape": ["B", "T", 1, 4]},
+     "evidence": "p. 3, Eq. 1. Insert a singleton row axis to implement the weighted sum by batched matrix multiplication."},
+
+    {"id": "dispatch", "op": "custom", "label": "Dispatch tokens", "block": "experts", "inputs": ["tokens", "indices"], "shape": ["B", "T", 4, 512],
+     "evidence": "p. 3, §2 and p. 14, Appendix C.1. Logical slots for four active experts per token. Dispatch and weight selection are unchecked."},
+    {"id": "expand", "op": "linear", "label": "Expand", "block": "experts/mlp", "inputs": ["dispatch"], "params": {"in_features": 512, "out_features": 1024},
+     "evidence": "p. 14, Appendix C.1. Shape template for the first projection of each independently weighted expert."},
+    {"id": "relu", "op": "relu", "label": "ReLU", "block": "experts/mlp", "inputs": ["expand"],
+     "evidence": "p. 14, Appendix C.1. ReLU acts on each expert's hidden layer."},
+    {"id": "values", "op": "linear", "label": "Project back", "block": "experts/mlp", "inputs": ["relu"], "params": {"in_features": 1024, "out_features": 512},
+     "evidence": "p. 14, Appendix C.1. Each selected expert produces a 512-wide vector with its own output weights."},
+
+    {"id": "mix", "op": "matmul", "label": "Sum four slots", "block": "combine", "inputs": ["row", "values"],
+     "evidence": "p. 3, Eq. 1. Contract the shared four-slot axis over aligned weights and expert vectors."},
+    {"id": "merged", "op": "reshape", "label": "Restore token axes", "block": "combine", "inputs": ["mix"], "params": {"shape": ["B", "T", 512]},
+     "evidence": "p. 3, Eq. 1. Remove the singleton row axis after the weighted sum."},
+    {"id": "activation", "op": "sigmoid", "label": "Sigmoid", "block": "combine", "inputs": ["merged"],
+     "evidence": "p. 14, Appendix C.1. The combined output passes through sigmoid. Dropout is disabled for inference."},
+    {"id": "output", "op": "add", "label": "Residual sum", "inputs": ["tokens", "activation"], "shape": ["B", "T", 512],
+     "evidence": "p. 14, Appendix C.1. Add the layer input back to the activated output."}
+  ]
+}

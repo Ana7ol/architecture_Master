@@ -1,10 +1,27 @@
 # Architecture Master
 
-**Give an agent a model repository. Get a diagram you can explore, trace back to source and check down to the last tensor axis.**
+[![Checks](https://github.com/Ana7ol/architecture_Master/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Ana7ol/architecture_Master/actions/workflows/checks.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-126858)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-38649b)](pyproject.toml)
+
+**Trace a PyTorch model into an interactive diagram. Check tensor shapes and follow each operation back to its source.**
+
+[Explore 10 models](https://ana7ol.github.io/architecture_Master/) · [Watch the 30-second demo](https://ana7ol.github.io/architecture_Master/assets/launch.mp4) · [Write a diagram in .arch](docs/language.md)
 
 [![An original illustration of both streams of the Transformer forward pass](docs/diagrams/transformer-pipeline.svg)](docs/diagrams/transformer-pipeline.svg)
 
 [Project integration](docs/projects.md) · [Agent skill](docs/agents.md) · [MCP setup](#connect-an-mcp-agent) · [Worked examples](docs/use-cases.md) · [GitHub Action](docs/projects.md#build-diagrams-on-every-pull-request)
+
+## Why keep a diagram in your project?
+
+Change the second convolution in PyTorch’s MNIST example from 3 × 3 to 5 × 5. The first linear layer still expects 9,216 inputs, but pooling now leaves 7,744. The [reproducible check](docs/mnist.md#break-the-model-on-purpose) catches the mismatch at line 28 without running the model. The same check can run on a pull request.
+
+| Try it | How the diagram was made |
+| --- | --- |
+| [MNIST](https://ana7ol.github.io/architecture_Master/mnist/) | [Trace the actual PyTorch code](docs/mnist.md) and compare all 13 operations with a [grouped text version](examples/gallery/mnist.arch). |
+| [DeepSeek-V3](https://ana7ol.github.io/architecture_Master/deepseek/) | [Read the inference code](docs/deepseek.md) and describe the 61-layer decoder in `.arch`. Three custom routing shapes are declared. |
+| [ViT, U-Net and BERT](docs/gallery-vision.md) | Reconstruct the patch projection, skip paths and encoder from the papers. |
+| [GCN, sparse MoE and Mamba](docs/gallery-sequence.md) | Explore graph propagation, routing and state-space layers. |
 
 ## Try a project
 
@@ -23,6 +40,25 @@ Open **`outputs/review/index.html`**. Select the addition and follow its two inp
 For your own project, run `archmaster scan` from its root and select a model with `archmaster project --entry model.py:Net --shape B,3,32,32`. To repeat the selection, save [three settings](examples/residual_project/architecture.toml) in `architecture.toml`. In an agent session, try this request.
 
 > Use Architecture Master to find the image classifier in this project. Trace its forward pass, show where branches merge, and check the tensor dimensions. Give me an interactive model and an illustrated pipeline for the README. Cite the source lines and flag anything you had to infer.
+
+## Draw a model from text
+
+Save this as `residual.arch`. The [language](docs/language.md) also supports nested blocks, reusable templates, assertions and source notes. The parser reads declarations without running Python.
+
+```python
+model("Residual network")
+x = input([B, 64])
+with block("layer", "Residual layer", repeat=3):
+    h = linear(x, out_features=64)
+    y = add(x, h, expect=[B, 64])
+```
+
+```sh
+archmaster build residual.arch -o outputs/residual
+archmaster render examples/gallery/deepseek.arch --focus sparse/moe --style pipeline -o outputs/moe.svg
+```
+
+[![DeepSeek-V3 with three dense and 58 MoE layers](docs/diagrams/deepseek.svg)](https://ana7ol.github.io/architecture_Master/deepseek/)
 
 ## Explore the dimensions
 
@@ -60,7 +96,7 @@ Set `--depth 1` to expand one level or `--depth all` for operations. `--focus` s
 | [PyTorch source](examples/classifier.py) | Import a single literal `nn.Sequential` without executing the file. | [Classifier](docs/diagrams/classifier.svg) |
 | PDF, diagram image or general code | A multimodal agent reads the evidence, writes a graph and checks the result against the source. | [Source walkthrough](docs/sources.md) |
 
-The two paper examples were authored from the cited papers. Every exported SVG consists of newly drawn shapes, text and paths. Source previews stay separate. The library has no built-in vision model or API key requirement.
+The Transformer and ResNet examples were authored from the cited papers. Every exported SVG consists of newly drawn shapes, text and paths. Source previews stay separate. The library has no built-in vision model or API key requirement.
 
 ## Connect an MCP agent
 
@@ -89,7 +125,7 @@ Try asking the agent this.
 
 > Inspect inputs/model.pdf, especially the architecture diagram and the paragraphs describing tensor sizes. Build an editable graph with evidence for each uncertain edge. Validate the shapes. Save model.json and draw overview.svg, then expand the attention block in attention.svg. Compare the generated arrows with the paper and tell me what you had to assume.
 
-The `reconstruct` MCP prompt guides the same process. For repositories, start with `scan_project` and `build_project`. For a graph or a single Python chain, `build_model` creates the full bundle. `inspect_source` returns text and optional page or image pixels. `graph_guide` supplies the schema, operation parameters and a sample graph. `import_sequential` parses the supported Python subset. `validate_architecture`, `save_architecture` and `render_architecture` check, persist and draw the graph. To save tokens, pass a saved JSON path to validation or rendering. Render requests can set `preview=false` to skip the PNG response.
+The `reconstruct` MCP prompt guides the same process. For repositories, start with `scan_project` and `build_project`. For a graph or a single Python chain, `build_model` creates the full bundle. `inspect_source` returns text and optional page or image pixels. `graph_guide` supplies the schema, operation parameters and a sample graph. `import_sequential` parses the supported Python subset. `validate_architecture`, `save_architecture` and `render_architecture` check, persist and draw the graph. `compile_architecture` accepts inline `.arch` text and optionally saves it under `outputs/`. To save tokens, pass a saved JSON or `.arch` path to validation or rendering. Render requests can set `preview=false` to skip the PNG response.
 
 ## Python API
 
@@ -118,3 +154,7 @@ A graph must be acyclic with known inputs and valid operator arguments. The chec
 Automatic extraction currently covers a static, single-input subset of PyTorch. For dynamic routing, cross-file modules and other frameworks, the agent traces the source and authors the graph. Use a vision-capable agent for images and scanned pages.
 
 See the [graph reference](docs/graph.md), [paper reconstructions](examples/README.md), [source formats](docs/sources.md) and [GitHub workflow](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). The PyTorch source excerpt in the demo is covered by the [PyTorch examples license](docs/pytorch-license.txt).

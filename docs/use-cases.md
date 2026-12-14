@@ -43,13 +43,17 @@ The [example classifier](../examples/classifier.py) pools to 16 channels at 4 ×
 
 Run `archmaster project examples/residual_project -o outputs/review`. The [Python forward pass](../examples/residual_project/model.py) adds the stem output back to the transformed features. Both tensors must be 32 channels at 32 × 32. The report traces their sum to line 31. Use the [GitHub Action](projects.md#build-diagrams-on-every-pull-request) to rebuild the bundle for each proposed model change.
 
+## 5. Review a small and a large model
+
+Follow the [MNIST regression experiment](mnist.md) and the [DeepSeek-V3 reconstruction](deepseek.md). The offline ZIP includes the grouped MNIST model and the DeepSeek model with both editable `.arch` sources. The public gallery uses the raw static import for MNIST.
+
 ## Reproduce the CI artifact
 
 ```sh
 python -I scripts/release_demos.py outputs/architecture-master-demos.zip
 ```
 
-Choose a new ZIP filename on each run. The script runs the installed CLI, validates all four saved models, checks the dimensions above and parses each exported SVG. Only the public examples enter the archive.
+Choose a new ZIP filename on each run. The script runs the installed CLI, validates all six saved models, checks the dimensions above and parses each exported SVG. Only the public examples enter the archive.
 
 For pull requests and pushes to `main`, `feature/**` and `fix/**`, open the **Checks** run in GitHub Actions and download **packages-and-demos**. The archive includes a wheel built from the source distribution and the demo ZIP generated with that installed wheel. The **transformer-motion** artifact contains a Manim animation of the forward pass. A separate Linux job exercises the browser viewer in Chromium and decodes a rendered MP4. For review, compare the affected diagrams with the cited [paper sections and modeling assumptions](../examples/README.md).
 

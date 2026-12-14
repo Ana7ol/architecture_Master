@@ -1,0 +1,46 @@
+{
+  "name": "Mamba · selective SSM",
+  "description": "One residual block expands the stream to 2,048 channels. A selective state-space model mixes information over time while a parallel gate modulates its output.",
+  "source": "https://arxiv.org/pdf/2312.00752",
+  "blocks": {
+    "content": {"label": "Sequence mixer"},
+    "content/ssm": {"label": "Selective SSM"},
+    "content/ssm/step": {"label": "Time steps"},
+    "gate": {"label": "Output gate"},
+    "merge": {"label": "Gated projection"}
+  },
+  "nodes": [
+    {"id": "tokens", "op": "input", "label": "Token states", "shape": ["B", "L", 1024],
+     "evidence": "p. 36, efficiency benchmark. Illustrative width D = 1,024 and state size N = 16. Batch B and sequence length L stay symbolic."},
+    {"id": "norm", "op": "layer_norm", "label": "Layer norm", "inputs": ["tokens"], "params": {"normalized_shape": 1024},
+     "evidence": "p. 7, §3.4. Choose pre-LayerNorm for this residual wrapper."},
+
+    {"id": "expand", "op": "linear", "label": "Expand channels", "block": "content", "inputs": ["norm"], "params": {"in_features": 1024, "out_features": 2048},
+     "evidence": "p. 7, §3.4 and p. 8, Fig. 3. The main branch expands by a factor of two."},
+    {"id": "local", "op": "custom", "label": "Causal conv + SiLU", "block": "content", "inputs": ["expand"], "shape": ["B", "L", 2048],
+     "evidence": "p. 8, Fig. 3. Assume a length-preserving causal convolution. Its padding, kernel and SiLU are unchecked."},
+
+    {"id": "write", "op": "linear", "label": "Input map B", "block": "content/ssm", "inputs": ["local"], "params": {"in_features": 2048, "out_features": 16},
+     "evidence": "pp. 5–6, §3.2 and Algorithm 2. Project each position into an N-wide input map shared across channels."},
+    {"id": "read", "op": "linear", "label": "Readout C", "block": "content/ssm", "inputs": ["local"], "params": {"in_features": 2048, "out_features": 16},
+     "evidence": "pp. 5–6, §3.2 and Algorithm 2. A separate N-wide map reads the state at each position."},
+    {"id": "scalar", "op": "linear", "label": "Step signal", "block": "content/ssm/step", "inputs": ["local"], "params": {"in_features": 2048, "out_features": 1},
+     "evidence": "p. 5, §3.2 and p. 8, §3.5.1. Use the simple scalar projection for the time-step signal."},
+    {"id": "delta", "op": "custom", "label": "Broadcast + softplus", "block": "content/ssm/step", "inputs": ["scalar"], "shape": ["B", "L", 2048],
+     "evidence": "pp. 5–6, §3.2 and Algorithm 2. Broadcast the scalar across channels, add learned offsets and apply softplus. These operations are unchecked."},
+    {"id": "scan", "op": "custom", "label": "Selective scan", "block": "content/ssm", "inputs": ["local", "write", "read", "delta"], "shape": ["B", "L", 2048],
+     "evidence": "p. 6, Algorithm 2. A has shape [2048,16]. Discretization, state updates and readout are unchecked. The per-step hidden state is [B,2048,16]."},
+
+    {"id": "gate_proj", "op": "linear", "label": "Gate projection", "block": "gate", "inputs": ["norm"], "params": {"in_features": 1024, "out_features": 2048},
+     "evidence": "pp. 7–8, §3.4 and Fig. 3. Project the same input independently to the expanded width."},
+    {"id": "silu", "op": "silu", "label": "SiLU", "block": "gate", "inputs": ["gate_proj"], "shape": ["B", "L", 2048],
+     "evidence": "p. 8, Fig. 3. The gate uses SiLU. The activation preserves the channel width."},
+
+    {"id": "product", "op": "mul", "label": "Gate channels", "block": "merge", "inputs": ["scan", "silu"], "shape": ["B", "L", 2048],
+     "evidence": "p. 8, Fig. 3. Multiply the scan output and gate elementwise."},
+    {"id": "project", "op": "linear", "label": "Project back", "block": "merge", "inputs": ["product"], "params": {"in_features": 2048, "out_features": 1024},
+     "evidence": "pp. 7–8, §3.4 and Fig. 3. Restore the original model width."},
+    {"id": "output", "op": "add", "label": "Residual sum", "inputs": ["tokens", "project"], "shape": ["B", "L", 1024],
+     "evidence": "p. 7, §3.4. Residual connection around one block."}
+  ]
+}

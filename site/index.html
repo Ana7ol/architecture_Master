@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="generator" content="Architecture Master">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture Master · Interactive neural network diagrams</title>
+  <meta name="description" content="Explore neural networks layer by layer. Turn PyTorch code and agent-authored graphs into interactive diagrams with tensor shapes and source references.">
+  <link rel="canonical" href="https://ana7ol.github.io/architecture_Master/">
+  <meta property="og:url" content="https://ana7ol.github.io/architecture_Master/">
+  <meta property="og:title" content="Architecture Master · Interactive neural network diagrams">
+  <meta property="og:description" content="Step through the PyTorch MNIST model and see why its first linear layer takes 9,216 features.">
+  <meta property="og:image" content="https://ana7ol.github.io/architecture_Master/assets/social.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="34" height="34">Architecture Master</a>
+      <nav aria-label="Main">
+        <a href="#gallery">Gallery</a>
+        <a href="#start">Quickstart</a>
+        <a class="repo" href="https://github.com/Ana7ol/architecture_Master">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="wrap intro" aria-labelledby="headline">
+      <div class="copy">
+        <div class="kicker"><i></i> OPEN SOURCE &nbsp; / &nbsp; CLI + MCP</div>
+        <h1 id="headline">Turn model code<br>into <em>diagrams.</em></h1>
+        <p>Give your agent a PyTorch project, a paper or a sketch. Explore the model block by block, check tensor shapes and export SVGs.</p>
+        <div class="actions">
+          <a class="button primary" href="mnist/">Explore MNIST <span aria-hidden="true">→</span></a>
+          <a class="button watch" href="assets/launch.mp4" id="watch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8 3 15Z"/></svg>Watch demo <small>0:30</small></a>
+        </div>
+      </div>
+      <div class="demo" aria-label="Interactive MNIST layer preview" role="group">
+        <div class="topline">
+          <span class="model">MNIST <span>/</span> <b id="operation"></b></span>
+          <span id="counter"></span>
+        </div>
+        <svg id="tensor" viewBox="0 0 520 264" aria-hidden="true"></svg>
+        <div class="shape" aria-live="polite">
+          <strong id="shape"></strong>
+          <a id="source" href="https://github.com/pytorch/examples/tree/acc295dc7b90714f1bf47f06004fc19a7fe235c4/mnist">Source ↗</a>
+        </div>
+        <div class="controller">
+          <button type="button" aria-label="Previous layer" id="previous">←</button>
+          <div id="steps"></div>
+          <button type="button" aria-label="Next layer" id="next">→</button>
+        </div>
+        <noscript><a href="mnist/pipeline.svg">View the MNIST pipeline</a></noscript>
+      </div>
+    </section>
+    <section id="gallery" aria-labelledby="gallery-title">
+      <div class="wrap">
+        <div class="toolbar">
+          <h2 id="gallery-title">Model gallery <span id="total" aria-live="polite">$count</span></h2>
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="query" type="search" aria-label="Search models and operations" placeholder="Search models or operations">
+          </div>
+        </div>
+        <div id="filters" role="group" aria-label="Filter by model type">
+          <button type="button" aria-pressed="true">All models</button>
+          <button type="button" aria-pressed="false">Vision</button>
+          <button type="button" aria-pressed="false">Language</button>
+          <button type="button" aria-pressed="false">Graphs</button>
+          <button type="button" aria-pressed="false">Routing</button>
+        </div>
+        <div class="cards">$cards</div>
+        <div id="empty" hidden>No models match your search. <button id="reset">Clear filters</button></div>
+        <p class="note">These diagrams show the modeled operations. Custom operations use declared shapes. Check the evidence in each viewer for assumptions.</p>
+      </div>
+    </section>
+    <section id="start" class="wrap" aria-labelledby="start-title">
+      <div>
+        <h2 id="start-title">Draw your own model.</h2>
+        <p>Save the example as <code>digit.arch</code>. Run the commands in a Python 3.11+ environment, then open <code>outputs/digit/index.html</code>.</p>
+        <p>Already have a PyTorch project? Run <code>archmaster scan</code> in its root to find the models.</p>
+        <a href="https://github.com/Ana7ol/architecture_Master/blob/main/docs/agents.md">Connect an MCP agent ↗</a>
+      </div>
+      <div>
+        <div class="sample">
+          <div><span>Terminal</span><button type="button">Copy</button></div>
+          <pre><code>python -m pip install \
+  git+https://github.com/Ana7ol/architecture_Master.git
+archmaster build digit.arch -o outputs/digit</code></pre>
+        </div>
+        <div class="sample">
+          <div><span>digit.arch</span><button type="button">Copy</button></div>
+          <pre><code><b>model</b>("Digit classifier")
+image = <b>input</b>([B, 1, 28, 28])
+conv = <b>conv2d</b>(image, out_channels=32, kernel_size=3)
+features = <b>relu</b>(conv)</code></pre>
+        </div>
+        <a class="download" href="mnist/mnist.arch" download>↓ Download the full MNIST model</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap bar">
+      <span>Architecture Master</span>
+      <div><a href="pytorch-license.txt">PyTorch example license</a><a href="https://github.com/Ana7ol/architecture_Master">GitHub ↗</a></div>
+    </div>
+  </footer>
+  <dialog id="film" aria-label="MNIST walkthrough">
+    <div><strong>Why 9,216 features?</strong><button type="button" id="close" aria-label="Close demo">×</button></div>
+    <video src="assets/launch.mp4" poster="assets/launch-poster.png" controls muted playsinline preload="none" aria-label="Silent walkthrough of the PyTorch MNIST model"></video>
+    <a href="https://github.com/Ana7ol/architecture_Master/blob/main/docs/mnist.md">Read the walkthrough ↗</a>
+  </dialog>
+  <script type="application/json" id="layers">$steps</script>
+</body>
+</html>
