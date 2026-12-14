@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Architecture Master</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172944;--fg:#475976;--line:#dce4ed;--accent:#3751cd;--pale:#edf1ff;--paper:#fff;--bg:#f8fafc;--mint:#0d786f}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,select{cursor:pointer;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 13px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,select:hover{background:var(--pale);color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+button:disabled{opacity:.5;pointer-events:none}
+header,.brand,nav,.tools,.group,.row,.foot,.zoom{display:flex;align-items:center;gap:10px}
+header{height:68px;padding:0 24px;border-bottom:1px solid var(--line);gap:20px}
+.brand{font-size:16px;letter-spacing:-.3px;font-weight:700;white-space:nowrap}
+#model{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;border-left:1px solid var(--line);padding-left:20px}
+button svg{width:16px;height:16px}
+.primary{border-color:transparent;background:var(--accent);color:white}
+.primary:hover{background:#283fae;color:white}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,27vw,410px);height:calc(100dvh - 68px)}
+section{min-height:0;min-width:0;background:var(--bg);display:flex;flex-direction:column;position:relative}
+.tools{padding:14px 22px 10px;justify-content:space-between;flex-wrap:wrap;z-index:1}
+nav{flex-wrap:wrap;gap:4px;max-width:100%}
+nav button,.link{background:none;border:0;color:var(--fg);padding:4px 6px}
+nav button:last-child{color:var(--ink);font-weight:680;cursor:default}
+nav span{color:#8f9caf}
+select{font-size:13px;padding:7px 10px;max-width:100%}
+#viewport{flex:1;overflow:auto;overscroll-behavior:contain;background:radial-gradient(#d8e1eb .85px,transparent 1px) 0 0/18px 18px;position:relative}
+#stage{min-height:100%;display:grid;place-items:center}
+#stage>svg{display:block}
+#stage [data-node]{cursor:pointer;outline:none}
+#stage [data-node]:hover>rect:first-of-type,#stage [data-node]:focus-visible>rect:first-of-type,#stage .selected>rect:first-of-type{stroke:var(--accent);stroke-width:2.6px;filter:drop-shadow(0 3px 4px #335bcc25)}
+#stage .trace>path:first-child{stroke:var(--accent);stroke-width:3;stroke-dasharray:8 4;animation:travel .6s linear infinite}
+#stage .trace>path:nth-child(2){fill:var(--accent)}
+@keyframes travel{to{stroke-dashoffset:-24}}
+.foot{padding:10px 24px 18px;justify-content:space-between;font-size:12px;color:var(--fg)}
+.zoom{gap:0;box-shadow:0 2px 6px #13274809;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.zoom button{border:0;padding:4px 12px;font-size:18px}
+.zoom #fit{font-size:12px;min-width:70px}
+aside{border-left:1px solid var(--line);overflow:auto;padding:26px 26px 36px}
+small,.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.35px;font-weight:700;color:var(--fg)}
+.eyebrow{color:var(--accent)}
+h1{font-size:26px;letter-spacing:-.8px;line-height:1.18;margin:10px 0}
+p{margin:8px 0 14px;color:var(--fg);overflow-wrap:anywhere}
+h1,.row{overflow-wrap:anywhere}
+.figure{border-radius:12px;padding:15px 16px 18px;margin:20px 0;background:#f1f5fc;border:1px solid #e0e7f2}
+.figure svg{width:100%;height:100px;display:block;margin:4px 0 10px}
+code,.shape{font:13px/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--mint)}
+.shape{font-size:15px;letter-spacing:.15px;color:#243f91;text-align:center;font-weight:550}
+#inspect .primary{width:100%;padding:11px}
+.divider{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.row{justify-content:space-between;margin-top:8px;font-size:13px;width:100%;text-align:left}
+.row span{flex:1}
+.row code{text-align:right;font-size:12px}
+.notice{color:#955213}
+#hint{font-size:12px}
+
+#dimensions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;font-size:12px}
+#dimensions label{letter-spacing:.03em;display:flex;align-items:center;gap:6px;color:var(--fg);font-weight:600}
+#dimensions input{width:63px;font:13px Menlo,monospace;text-align:center;padding:7px 3px;border:1px solid var(--line);border-radius:7px;background:white;color:var(--ink)}
+#dimensions input:focus{outline:2px solid #859aff}
+#dimensions input:invalid{border:2px solid #bf4958}
+#dimensions button{border:0;background:transparent;padding:4px;color:var(--accent)}
+.memory{color:#485b7b;text-align:center;margin:5px 0 0;font-size:12px}
+@media(max-width:770px){
+header{height:58px;padding:0 12px;gap:8px}
+.brand span,.hide{display:none}
+#model{font-size:14px;padding-left:9px}
+header button{padding:8px}
+main{height:auto;display:block}
+section{height:74dvh;min-height:450px}
+.tools,.foot{padding:10px}
+aside{border-left:none;border-top:1px solid var(--line);padding:22px}
+.figure svg{height:74px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" fill="#3751cd" aria-hidden="true"><path d="M1 9L15 1l14 8-14 8z"/><path d="m1 14 14 8 14-8v4l-14 8-14-8z" opacity=".8"/><path d="m1 21 14 8 14-8v3l-14 8-14-8z" opacity=".5"/></svg><span>Architecture Master</span></div>
+<div id="model"></div>
+<button id="play"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1l12 7-12 7Z"/></svg><span>Play flow</span></button>
+<button id="download" class="primary" aria-label="Export SVG"><svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M8 1v10m-4-4 4 4 4-4M2 10v4h12v-4"/></svg><span class="hide">Export SVG</span></button>
+</header>
+<main>
+<section>
+<div class="tools"><nav id="crumbs" aria-label="Current block"></nav><div id="dimensions" aria-label="Tensor dimensions"></div><select id="level" aria-label="Detail level"></select></div>
+<div id="viewport"><div id="stage"></div></div>
+<div class="foot">
+<div id="count"></div>
+<div class="zoom"><button id="less" aria-label="Zoom out">−</button><button id="fit" title="Fit diagram"></button><button id="more" aria-label="Zoom in">+</button></div>
+</div>
+</section>
+<aside aria-label="Inspector">
+<div id="inspect" aria-live="polite"></div>
+<div class="divider" id="actions"><small>Navigate</small><p id="hint">Select a node for its dimensions. Double-click a block to open it.</p><button id="previous">← Previous</button> <button id="next">Next →</button></div>
+</aside>
+</main>
+<script type="application/json" id="data">__PAYLOAD__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {graph, views, focus, depth, exits, shapes}=JSON.parse($("data").textContent);
+const blocks=graph.blocks||{}, nodes=new Map(graph.nodes.map(n=>[n.id,n]));
+const stage=$("stage"), panel=$("inspect"), viewport=$("viewport");
+$("model").textContent=graph.name;
+document.title=graph.name+" · Architecture Master";
+let current, path, level, selected, order, svg, ratio=1, timer=null, step=0;
+function element(parent,tag,text,cls=""){
+  const item=document.createElement(tag);
+  item.textContent=text;
+  item.className=cls;
+  parent.append(item);
+  return item;
+}
+function button(parent,text,action,cls=""){
+  const b=element(parent,"button",text,cls);
+  b.onclick=action;
+  return b;
+}
+
+const values=new Map();
+const symbols=[...new Set(Object.values(shapes).flat().filter(x=>typeof x==="string"))];
+const resolved=shape=>shape.map(x=>values.get(x)??x);
+function bindShapes(root){
+  for(const node of root.querySelectorAll("[data-node]")){
+    const card=current.cards[node.dataset.node];
+    const lines=node.querySelectorAll('text[font-family^="Menlo"]');
+    const width=Number(node.querySelector("rect").getAttribute("width"))-72-(card.repeat>1?46:0);
+    card.shapes.forEach((shape,i)=>{
+      const text=resolved(shape).join(" × ");
+      lines[i].textContent=text;
+      lines[i].setAttribute("font-size",Math.min(13,width/(.64*text.length)));
+    });
+  }
+}
+function refresh(){
+  stop();
+  bindShapes(svg);
+  choose(selected);
+}
+for(const symbol of symbols){
+  const label=element($("dimensions"),"label",symbol);
+  const input=element(label,"input","");
+  input.placeholder="auto";
+  input.inputMode="numeric";
+  input.pattern="[1-9][0-9]{0,8}";
+  input.maxLength=9;
+  input.setAttribute("aria-label","Dimension "+symbol);
+  input.title="Enter a positive axis size, or leave empty for "+symbol;
+  input.oninput=()=>{
+    if(input.validity.valid && input.value)values.set(symbol,Number(input.value));
+    else values.delete(symbol);
+    refresh();
+  };
+}
+if(symbols.length)button($("dimensions"),"Reset",()=>{
+  values.clear();
+  for(const input of $("dimensions").querySelectorAll("input"))input.value="";
+  refresh();
+});
+function tensor(parent,shape){
+  const box=element(parent,"div","","figure");
+  element(box,"small","Output tensor");
+  // A schematic slice for each additional tensor axis, with neutral symbolic sizes.
+  const svgNS="http://www.w3.org/2000/svg";
+  const art=document.createElementNS(svgNS,"svg");
+  art.setAttribute("viewBox","0 0 260 108");
+  art.setAttribute("aria-hidden","true");
+  const layers=Math.min(5,Math.max(1,shape.length));
+  const size=dim=>typeof dim==="number"?Math.min(11,Math.ceil(Math.log2(dim+1))+1):6;
+  const nx=size(shape.at(-1)),ny=shape.length===1?1:size(shape.at(-2));
+  for(let i=layers-1;i>=0;i--){
+    const g=document.createElementNS(svgNS,"g");
+    g.setAttribute("transform","translate("+(73-5*layers+14*i)+" "+(30+3*layers-6*i)+") skewY(-8)");
+    for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+      const rect=document.createElementNS(svgNS,"rect");
+      const w=118/nx,h=60/ny;
+      for(const [key,value] of Object.entries({x:c*w,y:r*h,width:w-.85,height:h-.85,rx:1.2,fill:i?["","#92baf0","#5a8adb","#4160bd","#27469c"][i]:"#4b66cf",opacity:i?1:.63+.32*((c+r)%5)/4})){
+        rect.setAttribute(key,value);
+      }
+      g.append(rect);
+    }
+    art.append(g);
+  }
+  box.append(art);
+  element(box,"div",shape.join(" × "),"shape");
+  if(shape.every(Number.isSafeInteger)){
+    const count=shape.reduce((n,x)=>n*BigInt(x),1n);
+    const bytes=Number(count)*2;
+    const size=bytes>=1048576?(bytes/1048576).toFixed(2)+" MiB":bytes.toLocaleString("en-US")+" B";
+    element(box,"p",count.toLocaleString("en-US")+" elements · "+size+" at FP16","memory");
+  }
+  const title=document.createElementNS(svgNS,"title");title.textContent="Schematic, dimensions shown below";art.append(title);
+}
+function subsection(name){
+  const sub=element(panel,"div","","divider");
+  element(sub,"small",name);
+  return sub;
+}
+function choose(id,scroll=false){
+  selected=id;
+  if(!timer)step=0;
+  for(const g of stage.querySelectorAll("[data-node]")){
+    g.classList.toggle("selected",g.dataset.node===id);
+    if(scroll&&g.dataset.node===id)g.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+  for(const edge of stage.querySelectorAll("[data-from]")){
+    edge.classList.toggle("trace",edge.dataset.to===id);
+  }
+  const card=current.cards[id];
+  const group=card.kind==="block"?card.details:null;
+  const node=nodes.get(id);
+  panel.replaceChildren();
+  element(panel,"div",group?"Block  /  "+(card.repeat>1?card.repeat+" repetitions":"Single pass"):card.kind.replaceAll("_"," "),"eyebrow");
+  element(panel,"h1",card.label);
+  const position=order.indexOf(id);
+  $("previous").disabled=position===0;
+  $("next").disabled=position===order.length-1;
+  if(group){
+    const members=graph.nodes.filter(n=>n.block===group||n.block?.startsWith(group+"/"));
+    const ops=members.filter(n=>n.op!=="input");
+    const groups=Object.keys(blocks).filter(k=>k.startsWith(group+"/")&&k.split("/").length===group.split("/").length+1);
+    element(panel,"p",ops.length+(ops.length===1?" operation":" operations")+(groups.length?" across "+groups.length+" sub-blocks":"")+(card.repeat>1?" per repetition":""));
+  }else{
+    element(panel,"code",id);
+  }
+  card.shapes.forEach(s=>tensor(panel,resolved(s)));
+  if(group)button(panel,"Explore block  →",()=>go(group,0),"primary");
+  if(card.inputs.length){
+    const sub=subsection("Inputs");
+    for(const src of card.inputs){
+      const upstream=current.cards[src];
+      const b=button(sub,"",()=>{stop();choose(src,true)},"row");
+      element(b,"span",upstream.label);
+      element(b,"code",upstream.shapes.map(s=>resolved(s).join("×")).join(", "));
+    }
+  }
+  if(node?.params && Object.keys(node.params).length){
+    const sub=subsection("Parameters");
+    for(const [key,value] of Object.entries(node.params)){
+      const row=element(sub,"div","","row");
+      element(row,"span",key.replaceAll("_"," "));
+      element(row,"code",JSON.stringify(Array.isArray(value)?resolved(value):value));
+    }
+  }
+  const evidence=group?exits[group].map(k=>nodes.get(k).evidence).filter(Boolean).join(" "):node?.evidence;
+  if(evidence)element(subsection("Evidence"),"p",evidence);
+  if(node?.op==="custom")element(panel,"p","This operation uses an explicitly supplied output shape.","notice");
+}
+function fit(factor){
+  const {width,height}=svg.viewBox.baseVal;
+  const base=Math.min(viewport.clientWidth/width,viewport.clientHeight/height);
+  ratio=factor?Math.min(4,Math.max(base*.5,factor)):Math.min(1.6,base);
+  svg.style.width=(width*ratio)+"px";
+  svg.style.height=(height*ratio)+"px";
+  stage.style.minWidth=(width*ratio)+"px";
+  $("fit").textContent=Math.round(100*ratio)+"%";
+}
+function go(next, requested=0){
+  stop();
+  step=0;path=next;
+  const levels=views[path+":0"].levels;
+  level=Math.min(requested??levels,levels);
+  current=views[path+":"+level];
+  order=current.rows.flat();
+  $("crumbs").replaceChildren();
+  button($("crumbs"),"Overview",()=>go(""));
+  if(path){
+    const parts=path.split("/");
+    for(let i=0;i<parts.length;i++){
+      const sub=parts.slice(0,i+1).join("/");
+      element($("crumbs"),"span","/");
+      button($("crumbs"),blocks[sub].label,()=>go(sub));
+    }
+  }
+  $("level").replaceChildren();
+  for(let i=0;i<=levels;i++){
+    const label=i===levels?"Operations":i===0?"Blocks":"Level "+i;
+    element($("level"),"option",label).value=i;
+  }
+  $("level").value=level;
+  $("level").disabled=levels===0;
+  // Only Python-generated SVG primitives are inserted. Model strings are XML text.
+  svg=document.importNode(new DOMParser().parseFromString(current.svg,"image/svg+xml").documentElement,true);
+  const w=Number(svg.getAttribute("width")),h=Number(svg.getAttribute("height"));
+  svg.setAttribute("viewBox","0 90 "+w+" "+(h-90));
+  svg.querySelectorAll(":scope > rect, :scope > text, :scope > path").forEach(n=>n.remove());
+  stage.replaceChildren(svg);
+  bindShapes(svg);
+  viewport.scrollTo(0,0);
+  for(const g of svg.querySelectorAll("[data-node]")){
+    const id=g.dataset.node,card=current.cards[id];
+    g.setAttribute("role","button");
+    g.setAttribute("tabindex","0");
+    g.setAttribute("aria-label",card.label);
+    g.onclick=()=>{stop();choose(id)};
+    g.ondblclick=()=>{if(card.kind==="block")go(card.details)};
+    g.onkeydown=e=>{
+      if(e.key==="Enter"||e.key===" "){
+        e.preventDefault();stop();
+        if(selected===id&&card.kind==="block")go(card.details);
+        else choose(id);
+      }
+    };
+  }
+  $("count").textContent=order.length+" nodes  ·  "+svg.querySelectorAll("[data-from]").length+" connections";
+  const best=order.find(k=>current.cards[k].repeat>1)||order.find(k=>current.cards[k].kind==="block")||order.find(k=>current.cards[k].kind==="matmul")||order[0];
+  choose(best);
+  fit(Math.min(1.6,viewport.clientWidth/w,Math.max(.92,viewport.clientHeight/(h-90))));
+}
+function stop(){
+  clearInterval(timer);timer=null;
+  $("play").lastElementChild.textContent="Play flow";
+}
+$("play").onclick=()=>{
+  if(timer){stop();return}
+  step=step>=order.length?0:step;
+  $("play").lastElementChild.textContent="Pause";
+  const tick=()=>{choose(order[step++],true);if(step>=order.length)stop()};
+  timer=setInterval(tick,1050);tick();
+};
+$("previous").onclick=()=>{stop();choose(order[order.indexOf(selected)-1],true)};
+$("next").onclick=()=>{stop();choose(order[order.indexOf(selected)+1],true)};
+$("level").onchange=()=>go(path,Number($("level").value));
+$("fit").onclick=()=>fit();
+$("more").onclick=()=>{fit(ratio*1.25);choose(selected,true)};
+$("less").onclick=()=>{fit(ratio/1.25);choose(selected,true)};
+$("download").onclick=()=>{
+  const link=document.createElement("a");
+  const output=new DOMParser().parseFromString(current.svg,"image/svg+xml").documentElement;
+  bindShapes(output);
+  link.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(output)],{type:"image/svg+xml"}));
+  link.download=(path||graph.name).replace(/[^a-zA-Z0-9_-]+/g,"-")+"-"+level+".svg";
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+window.addEventListener("resize",()=>fit());
+go(focus,depth);
+</script>
+</body>
+</html>

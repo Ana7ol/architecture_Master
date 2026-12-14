@@ -14,6 +14,7 @@ Label = Annotated[str, Field(min_length=1, max_length=100)]
 Operation = Literal[
     "input",
     "linear",
+    "gru",
     "embedding",
     "conv2d",
     "max_pool2d",

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Architecture Master"
+  short_description: "Draw neural networks and check tensor dimensions"
+  default_prompt: "Use $architecture-master to turn this model into an interactive diagram with checked tensor shapes and an expanded view of its key block."

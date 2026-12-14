@@ -1,0 +1,49 @@
+name: Architecture Master
+description: Build shape-checked model diagrams and an offline viewer from a project
+inputs:
+  directory:
+    description: Project directory relative to the checkout
+    default: "."
+  entry:
+    description: Override the architecture.toml entry (model.py:Net or graph.json)
+    default: ""
+  shape:
+    description: Override the Python input shape (for example B,3,32,32)
+    default: ""
+  artifact:
+    description: Name of the resulting Actions artifact
+    default: model-architecture
+outputs:
+  artifact-url:
+    description: Link to the uploaded model bundle
+    value: ${{ steps.upload.outputs.artifact-url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+    - name: Trace the forward pass and draw the model
+      shell: bash
+      id: generate
+      env:
+        ACTION_DIR: ${{ github.action_path }}
+        MODEL_DIR: ${{ inputs.directory }}
+        ENTRY: ${{ inputs.entry }}
+        SHAPE: ${{ inputs.shape }}
+      run: |
+        set -euo pipefail
+        scratch=$(mktemp -d "$RUNNER_TEMP/model-architecture.XXXXXXXX")
+        python -I -m venv "$scratch/env"
+        "$scratch/env/bin/python" -I -m pip install "$ACTION_DIR"
+        args=()
+        if [[ -n "$ENTRY" ]]; then args+=(--entry "$ENTRY"); fi
+        if [[ -n "$SHAPE" ]]; then args+=(--shape "$SHAPE"); fi
+        "$scratch/env/bin/python" -I -m architecture_master.cli project "$GITHUB_WORKSPACE/$MODEL_DIR" "${args[@]}" -o "$scratch/bundle"
+        echo "bundle=$scratch/bundle" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v7
+      id: upload
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ steps.generate.outputs.bundle }}
+        if-no-files-found: error

@@ -12,6 +12,7 @@ Tensor = tuple[int | str, ...]
 PARAMETERS = dict.fromkeys(get_args(Operation), "")
 PARAMETERS.update(
     linear="out_features* in_features",
+    gru="hidden_size* input_size",
     embedding="embedding_dim* num_embeddings",
     conv2d="out_channels* kernel_size* in_channels stride padding dilation groups",
     max_pool2d="kernel_size* stride padding dilation",
@@ -133,6 +134,14 @@ def infer(node: Node, inputs: list[Tensor]) -> Tensor:
             f"matmul needs matching batch and inner dimensions, got {x} @ {y}",
         )
         return (*x[:-1], y[-1])
+    elif op == "gru":
+        require(len(x) == 3, "gru expects [batch, time, features]")
+        if "input_size" in p:
+            require(
+                x[-1] == positive(p["input_size"], "input_size"),
+                f"gru input width mismatch for {x}",
+            )
+        return (*x[:-1], positive(p["hidden_size"], "hidden_size"))
     elif op == "linear":
         if "in_features" in p:
             expected = positive(p["in_features"], "in_features")

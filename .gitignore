@@ -13,3 +13,5 @@ build/
 /inputs/
 /outputs/
 /tmp/
+
+/examples/residual_project/outputs/

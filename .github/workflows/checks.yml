@@ -1,8 +1,11 @@
 name: Checks
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**", "fix/**"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
 
@@ -14,14 +17,105 @@ jobs:
         python: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e '.[dev]'
-      - run: ruff check src tests examples
-      - run: ruff format --check src tests examples
+      - run: ruff check src tests examples scripts
+      - run: ruff format --check src tests examples scripts
       - run: python -m pytest -q
       - name: Verify the gallery matches its graphs
         run: |
           python examples/render_gallery.py
           git diff --exit-code -- docs/diagrams
+
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install rendering and browser dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcairo2-dev libpango1.0-dev pkg-config ffmpeg fonts-dejavu-core
+          python -m pip install -e '.[dev,motion]' playwright
+          python -m playwright install --with-deps chromium
+      - name: Exercise Chromium and decode a Manim scene
+        run: python -m pytest -q tests/test_explorer.py tests/test_motion.py
+      - name: Render a preview of the Transformer forward pass
+        run: archmaster render examples/transformer.json -o outputs/transformer.mp4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transformer-motion
+          if-no-files-found: error
+          path: outputs/transformer.mp4
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build a wheel from the source distribution
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Check the installed wheel and build offline demos
+        run: |
+          python -m pip install dist/*.whl
+          python -m pip check
+          archmaster --help
+          archmaster-mcp --help
+          python -I scripts/release_demos.py dist/architecture-master-demos.zip
+      - name: Check tag against the installed package
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(python -I -c 'from importlib.metadata import version;print(version("architecture-master"))')
+          test "$GITHUB_REF_NAME" = "v$version"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-and-demos
+          if-no-files-found: error
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/architecture-master-demos.zip
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [test, visual, package, external-project]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-and-demos
+          path: dist
+      - name: Publish the tested files to the existing GitHub tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "Architecture Master $GITHUB_REF_NAME" \
+            dist/*.whl dist/*.tar.gz dist/architecture-master-demos.zip
+
+  external-project:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          directory: examples/residual_project
+          artifact: residual-model-review

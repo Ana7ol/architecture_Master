@@ -34,11 +34,20 @@ def test_stdio_roundtrip(tmp_path):
             result = await client.get_prompt("reconstruct", {"source": "paper.pdf"})
             assert "paper.pdf" in result.messages[0].content.text
 
-            async def call(name, **kwargs):
-                response = await client.call_tool(name, kwargs)
+            async def call(tool, **kwargs):
+                response = await client.call_tool(tool, kwargs)
                 assert not response.isError, response.content
                 return response
 
+            scan = await call("scan_project")
+            assert "candidates" in scan.structuredContent
+            repo = await call("build_project", name="repo", entry="model.py", input_shape=["B", 4])
+            assert repo.structuredContent["directory"] == "outputs/repo"
+            assert (tmp_path / "outputs/repo/pipeline.svg").exists()
+            error = await client.call_tool(
+                "build_project", {"name": "other", "entry": "../model.py"}
+            )
+            assert error.isError
             guide = (await call("graph_guide")).structuredContent
             await call("validate_architecture", graph=guide["example"])
             image = await call("inspect_source", path="input.png")
@@ -49,6 +58,17 @@ def test_stdio_roundtrip(tmp_path):
             await call("save_architecture", graph=graph, filename="model.json")
             saved = json.loads((tmp_path / "outputs/model.json").read_text())
             assert saved["name"] == "model"
+            bundle = await call("build_model", graph="model.py", name="demo", input_shape=["B", 4])
+            assert bundle.structuredContent["directory"] == "outputs/demo"
+            assert (tmp_path / "outputs/demo/index.html").exists()
+            for name in ("demo", "..", "/abs", "../bad", ".hidden"):
+                error = await client.call_tool("build_model", {"graph": graph, "name": name})
+                assert error.isError
+            result = await call(
+                "render_architecture", graph=graph, filename="interactive.html", preview=False
+            )
+            assert result.content[0].text == "outputs/interactive.html"
+            assert len(result.content) == 1
             report = (
                 await call("validate_architecture", graph="outputs/model.json")
             ).structuredContent

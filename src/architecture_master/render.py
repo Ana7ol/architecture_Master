@@ -146,10 +146,24 @@ def _draw(view: View) -> str:
 
 
 def render_svg(
-    graph: Architecture | Analysis | dict, *, depth: int | None = 0, focus: str | None = None
+    graph: Architecture | Analysis | dict,
+    *,
+    depth: int | None = 0,
+    focus: str | None = None,
+    style: str = "flow",
 ) -> str:
     """Draw blocks by default. Set depth=None for every operation."""
     result = graph if isinstance(graph, Analysis) else analyze(graph)
+    if style == "pipeline":
+        from .pipeline import render_pipeline
+
+        return render_pipeline(result, depth=depth, focus=focus)
+    if style == "volumes":
+        from .volumes import render_volumes
+
+        return render_volumes(result, depth=depth, focus=focus)
+    if style != "flow":
+        raise ValueError("choose flow, pipeline or volumes")
     return _draw(project(result, depth, focus))
 
 
@@ -162,13 +176,32 @@ def to_png(svg: str) -> bytes:
     return resvg_py.svg_to_bytes(svg_string=svg, zoom=zoom)
 
 
-def render(graph: Architecture | Analysis | dict, output: Path | str, **options) -> Path:
-    """Export a new SVG or PNG to disk."""
+def render(
+    graph: Architecture | Analysis | dict,
+    output: Path | str,
+    *,
+    depth: int | None = 0,
+    focus: str | None = None,
+    style: str = "flow",
+) -> Path:
+    """Choose a renderer by output extension. Static exports can use the volumes style."""
     output = Path(output)
-    if output.suffix.lower() not in {".svg", ".png"}:
-        raise ValueError("choose a .svg or .png output")
-    svg = render_svg(graph, **options)
-    data = to_png(svg) if output.suffix.lower() == ".png" else svg.encode()
+    suffix = output.suffix.lower()
+    if suffix in (".html", ".mp4") and style != "flow":
+        raise ValueError("pipeline and volumes require SVG or PNG output")
+    if suffix == ".mp4":
+        from .motion import render_movie
+
+        return render_movie(graph, output, depth=depth, focus=focus)
+    if suffix == ".html":
+        from .explorer import render_html
+
+        data = render_html(graph, depth=depth, focus=focus).encode()
+    elif suffix in (".svg", ".png"):
+        svg = render_svg(graph, depth=depth, focus=focus, style=style)
+        data = to_png(svg) if suffix == ".png" else svg.encode()
+    else:
+        raise ValueError("choose a .svg, .png, .html or .mp4 output")
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_bytes(data)
     return output

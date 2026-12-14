@@ -18,7 +18,7 @@ ruff format --check src tests
 git diff --check
 ```
 
-GitHub Actions runs the tests and Ruff on new commits to main and pull requests. When changing a graph or the renderer, regenerate the affected examples with `python examples/render_gallery.py` and inspect the resulting SVGs. Keep source PDFs, screenshots, environment files and scratch exports out of commits.
+GitHub Actions checks main, feature and fix branches, and pull requests. The [release workflow](docs/use-cases.md#reproduce-the-ci-artifact) publishes tested packages and demos on matching version tags. When changing a graph or the renderer, regenerate the affected examples with `python examples/render_gallery.py` and inspect the resulting SVGs. Keep source PDFs, screenshots, environment files and scratch exports out of commits.
 
 ## Review
 

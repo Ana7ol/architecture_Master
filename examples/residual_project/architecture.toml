@@ -1,0 +1,4 @@
+[model]
+entry = "model.py:ResidualClassifier"
+input_shape = ["B", 3, 32, 32]
+output = "outputs/model"

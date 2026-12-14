@@ -36,6 +36,7 @@ Settings go in `params`. Omit optional settings to use the defaults below. Unkno
 | --- | --- | --- |
 | `input` | None | A source tensor, with no inputs. |
 | `embedding` | `embedding_dim` | Append one feature axis. Optional positive `num_embeddings`. |
+| `gru` | `hidden_size` | One direction of a batch-first sequence, with optional `input_size`. Represent bidirectionality with parallel branches and concatenate their outputs. |
 | `linear` | `out_features` | Replace the last axis. Optional `in_features` checks its input. |
 | `conv2d` | `out_channels`, `kernel_size` | Numeric C, H and W. Optional `in_channels`. Defaults are `stride=1`, `dilation=1`, `groups=1`, `padding=0`. |
 | `avg_pool2d`, `max_pool2d` | `kernel_size` | Default stride equals the kernel, padding is zero. Max pooling accepts `dilation`. |

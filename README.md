@@ -1,27 +1,57 @@
 # Architecture Master
 
-Turn a model description into editable, shape-checked neural network diagrams. Describe the forward pass once in JSON, then show the whole network, one block, or individual tensor operations. Use Python, the command line, or an MCP agent.
+**Give an agent a model repository. Get a diagram you can explore, trace back to source and check down to the last tensor axis.**
 
-[![Transformer model overview, generated from examples/transformer.json](docs/diagrams/transformer.svg)](docs/diagrams/transformer.svg)
+[![An original illustration of both streams of the Transformer forward pass](docs/diagrams/transformer-pipeline.svg)](docs/diagrams/transformer-pipeline.svg)
 
-[Expand decoder cross-attention](docs/diagrams/cross-attention.svg) · [See the graph](examples/transformer.json) · [Read the paper notes](examples/README.md)
+[Project integration](docs/projects.md) · [Agent skill](docs/agents.md) · [MCP setup](#connect-an-mcp-agent) · [Worked examples](docs/use-cases.md) · [GitHub Action](docs/projects.md#build-diagrams-on-every-pull-request)
 
-## Try it locally
+## Try a project
 
-Use Python 3.11 or newer. From the repository root, run the following in a POSIX shell.
+Use Python 3.11 or newer. From the repository root in a POSIX shell, run these commands.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[dev]'
-
-archmaster validate examples/transformer.json
-archmaster render examples/transformer.json -o outputs/overview.svg
-archmaster render examples/transformer.json --depth 1 -o outputs/layers.svg
-archmaster render examples/transformer.json --focus decoder/cross -o outputs/attention.png
+python -m pip install -e .
+archmaster scan examples/residual_project
+archmaster project examples/residual_project -o outputs/review
 ```
 
-Open the results in a browser. Use `--depth all` for all operations in each block template. Repeated layers carry a multiplier. Use `--focus` to see the inputs crossing into a block. The number of expanded levels is relative to that block.
+Open **`outputs/review/index.html`**. Select the addition and follow its two input paths back to the [model code](examples/residual_project/model.py). A plain list of layers would lose this skip connection. The importer follows the forward pass without executing the Python file.
+
+For your own project, run `archmaster scan` from its root and select a model with `archmaster project --entry model.py:Net --shape B,3,32,32`. To repeat the selection, save [three settings](examples/residual_project/architecture.toml) in `architecture.toml`. In an agent session, try this request.
+
+> Use Architecture Master to find the image classifier in this project. Trace its forward pass, show where branches merge, and check the tensor dimensions. Give me an interactive model and an illustrated pipeline for the README. Cite the source lines and flag anything you had to infer.
+
+## Explore the dimensions
+
+```sh
+archmaster build examples/transformer.json -o outputs/translation
+archmaster render examples/transformer.json --focus decoder/cross -o outputs/attention.svg
+archmaster build examples/resnet.json -o outputs/vision
+```
+
+In the translation viewer, open the decoder and then cross-attention. Set B to 3, S to 13 and T to 17. Each of the eight heads compares 17 queries against 13 keys. The inspector shows 5,304 score elements across the batch. Its FP16 estimate refers to this tensor alone. Export SVG keeps the displayed dimensions. Reset returns to the symbolic view.
+
+![Interactive cross-attention with source, target and batch sizes](docs/explorer.png)
+
+## Choose a view
+
+Every [build](docs/build.md) produces an offline HTML viewer, editable `model.json`, evidence and shape report, vertical overview and illustrated horizontal pipeline. Compatible CNNs also get a feature-map diagram. All figures use fresh vector geometry.
+
+[![Spatial resolution and channel depth of ResNet-34](docs/diagrams/resnet-volumes.svg)](docs/diagrams/resnet-volumes.svg)
+
+Use [pipeline](docs/pipeline.md) for slide illustrations and [volumes](docs/volumes.md) for convolutional shapes. The optional [Manim backend](docs/motion.md) animates the forward pass.
+
+```sh
+archmaster render examples/transformer.json --style pipeline --focus decoder -o outputs/decoder.svg
+archmaster render examples/resnet.json --style volumes -o outputs/maps.png
+python -m pip install -e '.[motion]'
+archmaster render examples/transformer.json -o outputs/transformer.mp4
+```
+
+Set `--depth 1` to expand one level or `--depth all` for operations. `--focus` selects a block and retains its incoming tensors. A multiplier marks repeated layers.
 
 | Starting point | Workflow | Freshly generated example |
 | --- | --- | --- |
@@ -59,7 +89,7 @@ Try asking the agent this.
 
 > Inspect inputs/model.pdf, especially the architecture diagram and the paragraphs describing tensor sizes. Build an editable graph with evidence for each uncertain edge. Validate the shapes. Save model.json and draw overview.svg, then expand the attention block in attention.svg. Compare the generated arrows with the paper and tell me what you had to assume.
 
-The `reconstruct` MCP prompt guides the same process. `inspect_source` returns text and optional page or image pixels. `graph_guide` supplies the schema, operation parameters and a sample graph. `import_sequential` parses the supported Python subset. `validate_architecture`, `save_architecture` and `render_architecture` check, persist and draw the graph. To save tokens, pass a saved JSON path to validation or rendering. Render requests can set `preview=false` to skip the PNG response.
+The `reconstruct` MCP prompt guides the same process. For repositories, start with `scan_project` and `build_project`. For a graph or a single Python chain, `build_model` creates the full bundle. `inspect_source` returns text and optional page or image pixels. `graph_guide` supplies the schema, operation parameters and a sample graph. `import_sequential` parses the supported Python subset. `validate_architecture`, `save_architecture` and `render_architecture` check, persist and draw the graph. To save tokens, pass a saved JSON path to validation or rendering. Render requests can set `preview=false` to skip the PNG response.
 
 ## Python API
 
@@ -84,5 +114,7 @@ archmaster render outputs/classifier.json -o outputs/classifier.svg
 ## What validation establishes
 
 A graph must be acyclic with known inputs and valid operator arguments. The checker infers dimensions, tests optional output assertions, and rejects incompatible residuals, matrix products, reshapes and repeated states. It flags `custom` outputs as unchecked. A shape-compatible graph can still misinterpret a paper or omit a connection. Check the source, particularly ambiguous labels, masking semantics and weight sharing.
+
+Automatic extraction currently covers a static, single-input subset of PyTorch. For dynamic routing, cross-file modules and other frameworks, the agent traces the source and authors the graph. Use a vision-capable agent for images and scanned pages.
 
 See the [graph reference](docs/graph.md), [paper reconstructions](examples/README.md), [source formats](docs/sources.md) and [GitHub workflow](CONTRIBUTING.md).

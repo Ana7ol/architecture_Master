@@ -26,3 +26,13 @@ def gallery():
 if __name__ == "__main__":
     for name, graph, focus in gallery():
         render(graph, HERE.parent / "docs" / "diagrams" / f"{name}.svg", focus=focus)
+    render(
+        json.loads((HERE / "resnet.json").read_text(encoding="utf-8")),
+        HERE.parent / "docs" / "diagrams" / "resnet-volumes.svg",
+        style="volumes",
+    )
+    render(
+        json.loads((HERE / "transformer.json").read_text(encoding="utf-8")),
+        HERE.parent / "docs" / "diagrams" / "transformer-pipeline.svg",
+        style="pipeline",
+    )

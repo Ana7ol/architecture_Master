@@ -4,8 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from .build import build_model
 from .graph import analyze
 from .model import Architecture
+from .project import build_project, scan_project
 from .render import render
 from .sources import inspect_source
 from .torch_import import import_sequential
@@ -24,6 +26,22 @@ def main(argv: list[str] | None = None) -> None:
         prog="archmaster", description="Draw a neural network from a tensor graph."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+
+    scan = commands.add_parser("scan", help="find Python model candidates without importing code")
+    project = commands.add_parser(
+        "project", help="trace and visualize a model from its project folder"
+    )
+    for sub in (scan, project):
+        sub.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    project.add_argument("--entry", help="relative module.py:Class, sequential.py or graph.json")
+    project.add_argument("--shape", help="dimensions for the Python input, e.g. B,3,32,32")
+    project.add_argument("-o", "--output", type=Path, help="new output directory")
+    bundle = commands.add_parser(
+        "build", help="build an interactive model, editable graph, SVG and validation report"
+    )
+    bundle.add_argument("source", type=Path, help="graph JSON or a Python nn.Sequential")
+    bundle.add_argument("-o", "--output", type=Path, required=True, help="new output directory")
+    bundle.add_argument("--shape", help="input dimensions for Python source, e.g. B,3,32,32")
     commands.add_parser("schema", help="print the JSON Schema")
     inspect = commands.add_parser(
         "inspect", help="read a page of a local PDF, image or source file"
@@ -41,17 +59,40 @@ def main(argv: list[str] | None = None) -> None:
         "validate", help="check the graph and report every node's dimensions"
     )
     validate.add_argument("source", type=Path)
-    draw = commands.add_parser("render", help="validate and draw an SVG or PNG")
+    draw = commands.add_parser("render", help="export SVG, PNG, interactive HTML or Manim MP4")
     draw.add_argument("source", type=Path)
     draw.add_argument("-o", "--output", type=Path, required=True)
     draw.add_argument(
         "--depth", type=depth_value, default=0, help="levels to expand, 0 (default) or all"
+    )
+    draw.add_argument(
+        "--style",
+        choices=["flow", "pipeline", "volumes"],
+        default="flow",
+        help="static SVG or PNG style",
     )
     draw.add_argument("--focus", help="block path, e.g. encoder/attention")
     args = parser.parse_args(argv)
     try:
         if args.command == "schema":
             print(json.dumps(Architecture.model_json_schema(), indent=2))
+            return
+        if args.command == "scan":
+            print(json.dumps(scan_project(args.directory), indent=2))
+            return
+        if args.command in {"project", "build", "import"}:
+            dims = (
+                [int(x) if x.isdecimal() else x for x in map(str.strip, args.shape.split(","))]
+                if args.shape
+                else None
+            )
+        if args.command == "project":
+            print(
+                json.dumps(
+                    build_project(args.directory, args.output, entry=args.entry, input_shape=dims),
+                    indent=2,
+                )
+            )
             return
         destination = getattr(args, "output", None) or getattr(args, "preview", None)
         if destination and args.source.resolve() == destination.resolve():
@@ -65,10 +106,14 @@ def main(argv: list[str] | None = None) -> None:
                 args.preview.parent.mkdir(parents=True, exist_ok=True)
                 args.preview.write_bytes(png)
             return
-        if args.command == "import":
+        if args.command in {"build", "import"}:
+            if args.command == "build":
+                print(json.dumps(build_model(args.source, args.output, input_shape=dims), indent=2))
+                return
+            if not dims:
+                raise ValueError("input shape is required")
             if args.output.suffix.lower() != ".json":
                 raise ValueError("choose a .json output")
-            dims = [int(x) if x.isdecimal() else x for x in map(str.strip, args.shape.split(","))]
             graph = import_sequential(
                 args.source.read_text(encoding="utf-8-sig"), dims, args.source.stem
             )
@@ -81,7 +126,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.command == "validate":
             print(json.dumps(result.report(), indent=2))
         else:
-            print(render(result, args.output, focus=args.focus, depth=args.depth))
+            print(render(result, args.output, focus=args.focus, depth=args.depth, style=args.style))
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
 
